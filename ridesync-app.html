@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0F172A">
+<title>RideSync</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+:root{
+  --primary:#1E88E5;
+  --primary-dark:#1565C0;
+  --accent:#00E676;
+  --accent-dark:#00BFA5;
+  --bg:#0F172A;
+  --card:#1E293B;
+  --card2:#162032;
+  --error:#FF3B30;
+  --text:#FFFFFF;
+  --muted:#94A3B8;
+  --border:rgba(255,255,255,0.08);
+  --glow-blue:rgba(30,136,229,0.4);
+  --glow-green:rgba(0,230,118,0.35);
+  --radius:18px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+html,body{
+  width:100%;height:100%;
+  background:#060D1A;
+  overflow:hidden;
+  font-family:'DM Sans',sans-serif;
+  color:var(--text);
+  -webkit-font-smoothing:antialiased;
+}
+#app{
+  width:100%;height:100%;
+  position:relative;
+  overflow:hidden;
+  background:var(--bg);
+}
+
+/* ── SCREEN SYSTEM ── */
+.screen{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;
+  background:var(--bg);
+  transform:translateX(100%);
+  transition:transform 0.38s cubic-bezier(0.4,0,0.2,1);
+  will-change:transform;
+  overflow:hidden;
+}
+.screen.active{transform:translateX(0);}
+.screen.prev{transform:translateX(-30%);}
+
+/* Status bar spacer */
+.status-bar{
+  height:calc(44px + var(--safe-top));
+  padding-top:var(--safe-top);
+  display:flex;align-items:flex-end;justify-content:space-between;
+  padding-left:20px;padding-right:20px;padding-bottom:6px;
+  font-size:12px;font-weight:600;
+  position:relative;z-index:10;
+  flex-shrink:0;
+}
+.status-time{font-size:15px;font-weight:700;}
+.status-icons{display:flex;gap:5px;align-items:center;font-size:13px;}
+
+.scrollable{overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+.scrollable::-webkit-scrollbar{display:none;}
+
+/* ── BUTTONS ── */
+.btn{
+  width:100%;height:56px;border:none;border-radius:16px;
+  font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;
+  transition:transform 0.15s,opacity 0.15s;
+  flex-shrink:0;
+}
+.btn:active{transform:scale(0.97);opacity:0.9;}
+.btn-primary{background:linear-gradient(135deg,var(--primary),#42A5F5);color:#fff;box-shadow:0 8px 24px var(--glow-blue);}
+.btn-accent{background:linear-gradient(135deg,var(--accent),var(--accent-dark));color:#07201A;box-shadow:0 8px 24px var(--glow-green);}
+.btn-ghost{background:rgba(255,255,255,0.06);border:1px solid var(--border);color:var(--muted);}
+.btn-danger{background:rgba(255,59,48,0.15);border:1px solid rgba(255,59,48,0.4);color:#FF6B6B;}
+
+/* ── INPUT ── */
+.inp-wrap{margin-bottom:16px;}
+.inp-label{font-size:11px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.inp{
+  width:100%;height:54px;background:var(--card);border:1.5px solid var(--border);
+  border-radius:14px;padding:0 16px;color:var(--text);font-size:15px;
+  font-family:'DM Sans',sans-serif;outline:none;
+  display:flex;align-items:center;gap:12px;
+}
+.inp:focus,.inp.focused{border-color:var(--primary);box-shadow:0 0 0 3px rgba(30,136,229,0.15);}
+input.inp{background:var(--card);border:1.5px solid var(--border);color:var(--text);}
+input.inp::placeholder{color:rgba(255,255,255,0.25);}
+input.inp:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(30,136,229,0.15);}
+
+/* ── CARDS ── */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);}
+
+/* ── TOP BAR ── */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px 16px;flex-shrink:0;
+}
+.topbar-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;}
+.back-btn{
+  width:38px;height:38px;border-radius:50%;
+  background:var(--card);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;cursor:pointer;flex-shrink:0;
+}
+.back-btn:active{transform:scale(0.93);}
+
+/* ── BOTTOM NAV ── */
+.bottom-nav{
+  display:flex;
+  padding:10px 8px calc(10px + var(--safe-bottom));
+  background:var(--card);border-top:1px solid var(--border);
+  flex-shrink:0;
+}
+.nav-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  font-size:10px;font-weight:500;color:var(--muted);cursor:pointer;
+  transition:color 0.2s;padding:4px 0;
+}
+.nav-item.active{color:var(--primary);}
+.nav-icon{font-size:22px;line-height:1;}
+.nav-dot{width:5px;height:5px;border-radius:50%;background:var(--primary);opacity:0;}
+.nav-item.active .nav-dot{opacity:1;}
+
+/* ══════════════════════════════════
+   SCREEN: SPLASH
+══════════════════════════════════ */
+#splash{transform:translateX(0);background:var(--bg);}
+.splash-bg{
+  position:absolute;inset:0;
+  background:radial-gradient(ellipse 300px 320px at 50% 42%,rgba(30,136,229,0.2) 0%,transparent 70%),
+             radial-gradient(ellipse 200px 200px at 75% 75%,rgba(0,230,118,0.1) 0%,transparent 70%);
+}
+.splash-grid{
+  position:absolute;inset:0;
+  background-image:linear-gradient(rgba(255,255,255,0.03) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,255,255,0.03) 1px,transparent 1px);
+  background-size:40px 40px;
+}
+.splash-body{
+  position:relative;z-index:1;flex:1;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+}
+.splash-icon{
+  width:96px;height:96px;border-radius:30px;
+  background:linear-gradient(135deg,var(--primary),#42A5F5);
+  display:flex;align-items:center;justify-content:center;font-size:46px;
+  box-shadow:0 0 50px var(--glow-blue),0 20px 40px rgba(0,0,0,0.4);
+  animation:floatY 3s ease-in-out infinite;margin-bottom:24px;
+}
+@keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.splash-name{font-family:'Syne',sans-serif;font-size:40px;font-weight:800;letter-spacing:-1.5px;background:linear-gradient(135deg,#fff,#94A3B8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.splash-tag{font-size:13px;color:var(--muted);letter-spacing:2.5px;text-transform:uppercase;margin-top:8px;}
+.splash-loader{display:flex;gap:8px;margin-top:60px;}
+.ld{width:8px;height:8px;border-radius:50%;animation:ldPulse 1.4s ease-in-out infinite;}
+.ld:nth-child(1){background:var(--primary);}
+.ld:nth-child(2){background:#42A5F5;animation-delay:0.22s;}
+.ld:nth-child(3){background:var(--accent);animation-delay:0.44s;}
+@keyframes ldPulse{0%,80%,100%{transform:scale(0.5);opacity:0.4}40%{transform:scale(1.3);opacity:1}}
+
+/* ══════════════════════════════════
+   SCREEN: ONBOARDING
+══════════════════════════════════ */
+.ob-visual{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+}
+.ob-ring{
+  position:absolute;border-radius:50%;border:1px solid;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+}
+.ob-emoji{font-size:110px;position:relative;z-index:1;filter:drop-shadow(0 0 30px rgba(30,136,229,0.5));}
+.ob-bottom{padding:24px 24px calc(32px + var(--safe-bottom));}
+.ob-dots{display:flex;gap:8px;margin-bottom:24px;}
+.ob-dot{height:4px;border-radius:2px;background:rgba(255,255,255,0.18);transition:all 0.35s;}
+.ob-dot.active{background:var(--primary);box-shadow:0 0 8px var(--primary);}
+.ob-dot.active{width:28px;}
+.ob-dot:not(.active){width:8px;}
+.ob-h{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;line-height:1.2;letter-spacing:-0.5px;margin-bottom:12px;}
+.ob-p{font-size:15px;color:var(--muted);line-height:1.65;margin-bottom:28px;}
+.ob-skip{position:absolute;top:0;right:20px;font-size:14px;color:var(--muted);padding:8px 0;cursor:pointer;}
+
+/* ══════════════════════════════════
+   SCREEN: LOGIN
+══════════════════════════════════ */
+#login .scrollable{flex:1;padding:20px 24px calc(24px + var(--safe-bottom));}
+.login-hero{font-size:40px;margin-bottom:12px;}
+.login-h{font-family:'Syne',sans-serif;font-size:30px;font-weight:800;letter-spacing:-0.5px;margin-bottom:6px;}
+.login-sub{color:var(--muted);font-size:15px;margin-bottom:36px;}
+.forgot{text-align:right;color:var(--primary);font-size:13px;font-weight:500;margin-top:-8px;margin-bottom:28px;cursor:pointer;}
+.or-div{display:flex;align-items:center;gap:12px;margin:20px 0;}
+.or-line{flex:1;height:1px;background:var(--border);}
+.or-txt{font-size:13px;color:var(--muted);}
+.social-btn{
+  width:100%;height:52px;background:var(--card);border:1px solid var(--border);
+  border-radius:14px;display:flex;align-items:center;justify-content:center;
+  gap:10px;font-size:14px;font-weight:500;cursor:pointer;margin-bottom:12px;
+  transition:border-color 0.2s,transform 0.15s;
+}
+.social-btn:active{transform:scale(0.98);}
+.reg-txt{text-align:center;font-size:14px;color:var(--muted);margin-top:20px;}
+.reg-txt span{color:var(--primary);font-weight:600;cursor:pointer;}
+
+/* ══════════════════════════════════
+   SCREEN: HOME
+══════════════════════════════════ */
+#home .scrollable{flex:1;padding-bottom:8px;}
+.home-header{padding:0 20px 16px;display:flex;justify-content:space-between;align-items:flex-start;}
+.home-greet{font-size:14px;color:var(--muted);margin-bottom:3px;}
+.home-name{font-family:'Syne',sans-serif;font-size:22px;font-weight:700;}
+.avatar-circle{
+  width:46px;height:46px;border-radius:50%;
+  background:linear-gradient(135deg,var(--primary),var(--accent));
+  display:flex;align-items:center;justify-content:center;font-size:20px;
+  box-shadow:0 0 16px var(--glow-blue);cursor:pointer;flex-shrink:0;
+}
+.stats-row{padding:0 20px;display:flex;gap:12px;margin-bottom:24px;}
+.stat-card{
+  flex:1;background:var(--card);border:1px solid var(--border);border-radius:16px;
+  padding:14px 12px;position:relative;overflow:hidden;
+}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:2px 2px 0 0;}
+.stat-card.blue::before{background:linear-gradient(90deg,var(--primary),transparent);}
+.stat-card.green::before{background:linear-gradient(90deg,var(--accent),transparent);}
+.stat-card.red::before{background:linear-gradient(90deg,var(--error),transparent);}
+.stat-ico{font-size:18px;margin-bottom:6px;}
+.stat-val{font-family:'Syne',sans-serif;font-size:22px;font-weight:700;line-height:1;}
+.stat-lbl{font-size:10px;color:var(--muted);margin-top:3px;font-weight:500;}
+.sec-hd{padding:0 20px;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.sec-title{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;}
+.sec-link{font-size:13px;color:var(--primary);font-weight:500;cursor:pointer;}
+.ride-card{
+  margin:0 20px 10px;background:var(--card);border:1px solid var(--border);
+  border-radius:18px;padding:16px;display:flex;gap:14px;align-items:center;
+  cursor:pointer;transition:transform 0.15s,border-color 0.2s;
+}
+.ride-card:active{transform:scale(0.98);}
+.ride-ico{
+  width:50px;height:50px;border-radius:14px;flex-shrink:0;
+  background:linear-gradient(135deg,rgba(30,136,229,0.25),rgba(66,165,245,0.08));
+  border:1px solid rgba(30,136,229,0.25);
+  display:flex;align-items:center;justify-content:center;font-size:24px;
+}
+.ride-info{flex:1;min-width:0;}
+.ride-name{font-weight:600;font-size:15px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ride-meta{font-size:12px;color:var(--muted);}
+.badge{padding:4px 10px;border-radius:100px;font-size:11px;font-weight:600;white-space:nowrap;}
+.badge-live{background:rgba(0,230,118,0.12);color:var(--accent);border:1px solid rgba(0,230,118,0.3);}
+.badge-soon{background:rgba(30,136,229,0.12);color:#42A5F5;border:1px solid rgba(30,136,229,0.25);}
+.start-btn{margin:16px 20px 0;height:56px;}
+
+/* ══════════════════════════════════
+   SCREEN: CREATE RIDE
+══════════════════════════════════ */
+#create .scrollable{flex:1;padding:0 20px 8px;}
+.type-sel{display:flex;gap:10px;margin-top:4px;}
+.type-chip{
+  flex:1;height:46px;border-radius:12px;display:flex;align-items:center;
+  justify-content:center;gap:6px;font-size:13px;font-weight:500;
+  border:1px solid var(--border);background:var(--card);color:var(--muted);
+  cursor:pointer;transition:all 0.2s;
+}
+.type-chip.sel{background:rgba(30,136,229,0.15);border-color:rgba(30,136,229,0.5);color:#42A5F5;}
+.type-chip:active{transform:scale(0.97);}
+.invite-scroll{display:flex;gap:10px;overflow-x:auto;margin-top:4px;padding-bottom:4px;scrollbar-width:none;}
+.invite-scroll::-webkit-scrollbar{display:none;}
+.invite-chip{
+  display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--border);
+  border-radius:100px;padding:8px 14px 8px 8px;white-space:nowrap;cursor:pointer;
+  transition:border-color 0.2s;
+}
+.invite-chip.sel{border-color:var(--primary);}
+.inv-av{
+  width:30px;height:30px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:14px;
+  background:linear-gradient(135deg,var(--primary),#42A5F5);
+}
+.inv-name{font-size:13px;font-weight:500;}
+.cr-btn{margin:20px 20px calc(28px + var(--safe-bottom));}
+
+/* ══════════════════════════════════
+   SCREEN: LIVE RIDE
+══════════════════════════════════ */
+#live{background:#0D2038;}
+.live-topbar{
+  position:absolute;top:0;left:0;right:0;z-index:20;
+  padding:calc(44px + var(--safe-top)) 20px 16px;
+  background:linear-gradient(var(--bg) 35%,transparent);
+  display:flex;justify-content:space-between;align-items:flex-start;
+}
+.live-ride-name{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;}
+.live-rider-count{font-size:12px;color:var(--muted);margin-top:2px;}
+.live-timer{
+  font-family:'Syne',sans-serif;font-size:24px;font-weight:800;
+  color:var(--accent);text-shadow:0 0 20px var(--glow-green);letter-spacing:-1px;
+}
+.live-badge{
+  display:flex;align-items:center;gap:5px;
+  background:rgba(255,59,48,0.15);border:1px solid rgba(255,59,48,0.4);
+  color:#FF6B6B;padding:4px 12px;border-radius:100px;font-size:11px;font-weight:700;
+  margin-top:4px;
+}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--error);animation:blinkR 1s infinite;}
+@keyframes blinkR{0%,100%{opacity:1}50%{opacity:0.15}}
+.map-bg{
+  position:absolute;inset:0;
+  background:#0B1D30;
+  background-image:linear-gradient(rgba(30,136,229,0.07) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(30,136,229,0.07) 1px,transparent 1px);
+  background-size:28px 28px;
+}
+.map-svg{position:absolute;inset:0;width:100%;height:100%;}
+.rider-pin{
+  position:absolute;display:flex;flex-direction:column;align-items:center;gap:3px;
+  transform:translate(-50%,-50%);z-index:10;
+}
+.pin-av{
+  width:40px;height:40px;border-radius:50%;border:3px solid var(--primary);
+  background:linear-gradient(135deg,#1E3A5F,var(--primary));
+  display:flex;align-items:center;justify-content:center;font-size:18px;
+  box-shadow:0 0 18px var(--glow-blue);
+}
+.pin-av.leader{border-color:var(--accent);background:linear-gradient(135deg,#0A2E1A,var(--accent));box-shadow:0 0 18px var(--glow-green);}
+.pin-label{
+  background:rgba(15,23,42,0.92);border:1px solid var(--border);
+  border-radius:8px;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap;
+}
+.map-compass{
+  position:absolute;top:120px;right:16px;width:38px;height:38px;
+  background:rgba(15,23,42,0.85);backdrop-filter:blur(10px);
+  border:1px solid var(--border);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:18px;z-index:15;
+}
+.float-btns{
+  position:absolute;right:16px;bottom:220px;
+  display:flex;flex-direction:column;gap:10px;z-index:15;
+}
+.float-btn{
+  width:46px;height:46px;border-radius:14px;
+  background:rgba(30,41,59,0.95);backdrop-filter:blur(10px);
+  border:1px solid var(--border);display:flex;align-items:center;justify-content:center;
+  font-size:20px;box-shadow:0 4px 20px rgba(0,0,0,0.35);cursor:pointer;
+  transition:transform 0.15s;
+}
+.float-btn:active{transform:scale(0.92);}
+.float-btn.sos-float{
+  background:rgba(255,59,48,0.2);border-color:rgba(255,59,48,0.5);
+  box-shadow:0 0 20px rgba(255,59,48,0.3);
+}
+.riders-strip{
+  position:absolute;z-index:15;
+  display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;
+  padding:0 16px;
+}
+.riders-strip::-webkit-scrollbar{display:none;}
+.rider-chip-sm{
+  display:flex;align-items:center;gap:6px;
+  background:rgba(15,23,42,0.92);backdrop-filter:blur(10px);
+  border:1px solid var(--border);border-radius:100px;
+  padding:6px 12px 6px 6px;font-size:12px;font-weight:500;white-space:nowrap;
+}
+.chip-av{
+  width:26px;height:26px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:13px;
+  background:linear-gradient(135deg,var(--primary),#42A5F5);
+}
+.live-bottom{
+  position:absolute;bottom:0;left:0;right:0;z-index:20;
+  background:var(--card);border-top:1px solid var(--border);
+  padding:14px 16px calc(14px + var(--safe-bottom));
+}
+.panel-stats{display:flex;gap:10px;margin-bottom:12px;}
+.ps{
+  flex:1;background:rgba(255,255,255,0.04);border:1px solid var(--border);
+  border-radius:12px;padding:10px;text-align:center;
+}
+.ps-val{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;line-height:1;}
+.ps-val.blue{color:#42A5F5;}
+.ps-val.green{color:var(--accent);}
+.ps-val.yellow{color:#FFC107;}
+.ps-lbl{font-size:10px;color:var(--muted);margin-top:3px;}
+.panel-btns{display:flex;gap:10px;}
+.pb{
+  flex:1;height:48px;border-radius:14px;border:1px solid var(--border);
+  background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;
+  gap:6px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;
+  transition:transform 0.15s;
+}
+.pb:active{transform:scale(0.97);}
+.pb.end{flex:2;background:rgba(255,59,48,0.14);border-color:rgba(255,59,48,0.4);color:#FF6B6B;}
+
+/* ══════════════════════════════════
+   SCREEN: SOS
+══════════════════════════════════ */
+#sos{background:#0A0407;}
+.sos-bg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,rgba(255,59,48,0.22) 0%,transparent 60%);animation:sosBg 1.6s ease-in-out infinite;}
+@keyframes sosBg{0%,100%{opacity:0.5}50%{opacity:1}}
+.sos-rings{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);}
+.sos-ring{
+  position:absolute;border:1px solid rgba(255,59,48,0.28);border-radius:50%;
+  transform:translate(-50%,-50%);animation:ringExp 2.2s ease-out infinite;
+}
+.sos-ring:nth-child(1){width:180px;height:180px;animation-delay:0s;}
+.sos-ring:nth-child(2){width:280px;height:280px;animation-delay:0.6s;}
+.sos-ring:nth-child(3){width:380px;height:380px;animation-delay:1.2s;}
+@keyframes ringExp{0%{opacity:0.8;transform:translate(-50%,-50%) scale(0.75)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.15)}}
+.sos-body{
+  position:relative;z-index:5;flex:1;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:0 28px;
+}
+.sos-btn-main{
+  width:150px;height:150px;border-radius:50%;
+  background:linear-gradient(135deg,#FF3B30,#C0392B);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-size:50px;margin-bottom:32px;
+  box-shadow:0 0 60px rgba(255,59,48,0.55),0 20px 40px rgba(0,0,0,0.4);
+  animation:sosBtn 1.6s ease-in-out infinite;cursor:pointer;
+  transition:transform 0.15s;
+}
+.sos-btn-main:active{transform:scale(0.95);}
+@keyframes sosBtn{0%,100%{box-shadow:0 0 60px rgba(255,59,48,0.55),0 20px 40px rgba(0,0,0,0.4)}50%{box-shadow:0 0 90px rgba(255,59,48,0.85),0 20px 40px rgba(0,0,0,0.4)}}
+.sos-btn-lbl{font-family:'Syne',sans-serif;font-size:13px;font-weight:800;color:#fff;letter-spacing:3px;margin-top:6px;}
+.sos-title{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:#FF6B6B;margin-bottom:10px;text-align:center;}
+.sos-desc{font-size:14px;color:rgba(255,255,255,0.45);text-align:center;line-height:1.65;margin-bottom:36px;}
+.sos-acts{display:flex;gap:12px;width:100%;}
+.sos-act{
+  flex:1;height:54px;border-radius:14px;display:flex;align-items:center;
+  justify-content:center;gap:7px;font-size:14px;font-weight:600;cursor:pointer;
+  transition:transform 0.15s;
+}
+.sos-act:active{transform:scale(0.97);}
+.sos-call{background:rgba(255,59,48,0.15);border:1px solid rgba(255,59,48,0.4);color:#FF6B6B;}
+.sos-share{background:rgba(30,136,229,0.15);border:1px solid rgba(30,136,229,0.4);color:#42A5F5;}
+.sos-topbar{
+  position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px 16px;
+}
+.sos-mode-lbl{font-size:11px;font-weight:700;letter-spacing:1.5px;color:rgba(255,100,100,0.8);}
+
+/* ══════════════════════════════════
+   SCREEN: RIDE SUMMARY
+══════════════════════════════════ */
+#summary .scrollable{flex:1;padding-bottom:calc(16px + var(--safe-bottom));}
+.sum-hero{
+  padding:0 24px 24px;
+  background:linear-gradient(135deg,#0F1E35,var(--bg));
+  position:relative;overflow:hidden;
+}
+.sum-hero::after{content:'';position:absolute;bottom:0;left:0;right:0;height:40px;background:linear-gradient(transparent,var(--bg));}
+.sum-trophy{font-size:54px;margin-bottom:12px;}
+.sum-title{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;margin-bottom:4px;}
+.sum-date{font-size:13px;color:var(--muted);}
+.sum-big{
+  padding:20px 24px;display:flex;justify-content:center;gap:28px;
+  border-bottom:1px solid var(--border);
+}
+.big-stat{text-align:center;}
+.big-val{
+  font-family:'Syne',sans-serif;font-size:38px;font-weight:800;
+  background:linear-gradient(135deg,var(--primary),var(--accent));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.big-unit{font-size:14px;color:var(--muted);}
+.big-lbl{font-size:12px;color:var(--muted);margin-top:3px;}
+.sum-grid{padding:16px 20px;display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.sum-sc{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;}
+.sum-si{font-size:20px;margin-bottom:6px;}
+.sum-sv{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;margin-bottom:2px;}
+.sum-sl{font-size:11px;color:var(--muted);}
+.riders-sec{padding:0 20px 16px;}
+.rider-row{
+  display:flex;align-items:center;gap:12px;padding:12px;
+  background:var(--card);border:1px solid var(--border);border-radius:14px;margin-bottom:8px;
+}
+.rr-av{
+  width:38px;height:38px;border-radius:50%;
+  background:linear-gradient(135deg,rgba(30,136,229,0.3),rgba(30,136,229,0.08));
+  border:1px solid rgba(30,136,229,0.3);
+  display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;
+}
+.rr-name{flex:1;font-size:14px;font-weight:600;}
+.rr-dist{font-size:12px;color:var(--muted);}
+.share-story-btn{margin:4px 20px calc(8px + var(--safe-bottom));}
+
+/* ══════════════════════════════════
+   SCREEN: PROFILE
+══════════════════════════════════ */
+#profile .scrollable{flex:1;}
+.prof-hero{
+  padding:0 0 28px;
+  background:linear-gradient(to bottom,#0D1F38,var(--bg));
+  display:flex;flex-direction:column;align-items:center;position:relative;overflow:hidden;
+}
+.prof-hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(30,136,229,0.15) 0%,transparent 70%);}
+.prof-av-wrap{position:relative;margin-bottom:14px;z-index:1;}
+.prof-av{
+  width:90px;height:90px;border-radius:50%;
+  background:linear-gradient(135deg,var(--primary),var(--accent));
+  display:flex;align-items:center;justify-content:center;font-size:42px;
+  border:3px solid rgba(255,255,255,0.14);box-shadow:0 0 32px var(--glow-blue);
+}
+.prof-status-dot{
+  position:absolute;bottom:5px;right:5px;
+  width:20px;height:20px;background:var(--accent);border-radius:50%;
+  border:2.5px solid var(--bg);box-shadow:0 0 10px var(--glow-green);
+}
+.prof-name{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;position:relative;z-index:1;}
+.prof-un{color:var(--muted);font-size:14px;margin-top:3px;position:relative;z-index:1;}
+.prof-stats{display:flex;gap:36px;margin-top:20px;position:relative;z-index:1;}
+.ps-item{text-align:center;}
+.ps-val2{font-family:'Syne',sans-serif;font-size:22px;font-weight:700;}
+.ps-lbl2{font-size:11px;color:var(--muted);margin-top:2px;}
+.prof-menu{padding:16px 20px;}
+.menu-item{
+  display:flex;align-items:center;gap:14px;padding:15px;
+  background:var(--card);border:1px solid var(--border);border-radius:16px;
+  margin-bottom:10px;cursor:pointer;transition:border-color 0.2s,transform 0.15s;
+}
+.menu-item:active{transform:scale(0.98);}
+.menu-ico{
+  width:42px;height:42px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;
+}
+.mi-blue{background:rgba(30,136,229,0.15);}
+.mi-green{background:rgba(0,230,118,0.15);}
+.mi-red{background:rgba(255,59,48,0.15);}
+.mi-yellow{background:rgba(255,193,7,0.15);}
+.mi-grey{background:rgba(148,163,184,0.12);}
+.menu-txt{flex:1;font-size:15px;font-weight:500;}
+.menu-arr{color:var(--muted);font-size:16px;}
+
+/* ══════════════════════════════════
+   OVERLAY: ALERT POPUP
+══════════════════════════════════ */
+#alert-overlay{
+  position:fixed;inset:0;z-index:100;
+  background:rgba(0,0,0,0.55);backdrop-filter:blur(5px);
+  display:flex;align-items:flex-end;
+  opacity:0;pointer-events:none;transition:opacity 0.3s;
+}
+#alert-overlay.show{opacity:1;pointer-events:all;}
+.alert-sheet{
+  width:100%;background:#162032;
+  border:1px solid rgba(255,255,255,0.1);
+  border-top-left-radius:32px;border-top-right-radius:32px;
+  padding:16px 24px calc(32px + var(--safe-bottom));
+  transform:translateY(100%);transition:transform 0.38s cubic-bezier(0.4,0,0.2,1);
+  box-shadow:0 -20px 60px rgba(0,0,0,0.5);
+}
+#alert-overlay.show .alert-sheet{transform:translateY(0);}
+.sheet-handle{width:40px;height:4px;background:rgba(255,255,255,0.18);border-radius:2px;margin:0 auto 24px;}
+.alert-ico-wrap{width:66px;height:66px;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:34px;margin-bottom:14px;}
+.alert-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;margin-bottom:8px;}
+.alert-msg{font-size:14px;color:var(--muted);line-height:1.65;margin-bottom:22px;}
+.alert-btns{display:flex;gap:10px;}
+.alert-dismiss{
+  flex:1;height:50px;background:rgba(255,255,255,0.05);border:1px solid var(--border);
+  border-radius:14px;display:flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;
+}
+.alert-action{
+  flex:2;height:50px;border-radius:14px;display:flex;align-items:center;
+  justify-content:center;gap:6px;font-size:14px;font-weight:600;cursor:pointer;
+  transition:transform 0.15s;
+}
+.alert-action:active{transform:scale(0.97);}
+.aa-warn{background:rgba(255,193,7,0.18);border:1px solid rgba(255,193,7,0.4);color:#FFC107;}
+.aa-danger{background:rgba(255,59,48,0.18);border:1px solid rgba(255,59,48,0.4);color:#FF6B6B;}
+.aa-success{background:rgba(0,230,118,0.18);border:1px solid rgba(0,230,118,0.4);color:var(--accent);}
+
+/* ══════════════════════════════════
+   SCREEN: STORY SHARE
+══════════════════════════════════ */
+#story{background:#060D1A;}
+.story-bg{
+  position:absolute;inset:0;
+  background:radial-gradient(ellipse 260px 300px at 30% 42%,rgba(30,136,229,0.2) 0%,transparent 70%),
+             radial-gradient(ellipse 200px 200px at 72% 60%,rgba(0,230,118,0.15) 0%,transparent 70%);
+}
+.story-body{
+  position:relative;z-index:2;flex:1;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:0 20px;gap:0;
+}
+.story-label-top{
+  width:100%;font-family:'Syne',sans-serif;font-size:22px;font-weight:800;
+  margin-bottom:4px;
+}
+.story-label-sub{width:100%;font-size:14px;color:var(--muted);margin-bottom:16px;}
+.story-card{
+  width:100%;background:#0D2038;border-radius:28px;
+  border:1px solid rgba(30,136,229,0.3);
+  position:relative;overflow:hidden;
+  box-shadow:0 0 50px rgba(30,136,229,0.18);
+  aspect-ratio:9/12;
+}
+.story-map-grid{
+  position:absolute;inset:0;
+  background-image:linear-gradient(rgba(30,136,229,0.1) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(30,136,229,0.1) 1px,transparent 1px);
+  background-size:24px 24px;
+}
+.story-svg{position:absolute;inset:0;width:100%;height:100%;}
+.story-overlay-inner{position:absolute;inset:0;padding:20px;display:flex;flex-direction:column;justify-content:space-between;}
+.story-brand-row{display:flex;justify-content:space-between;align-items:center;}
+.story-brand{font-family:'Syne',sans-serif;font-size:15px;font-weight:800;display:flex;align-items:center;gap:6px;}
+.story-bdot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);}
+.story-date-lbl{font-size:11px;color:var(--muted);}
+.story-stats-card{
+  background:rgba(15,23,42,0.88);backdrop-filter:blur(20px);
+  border:1px solid var(--border);border-radius:20px;padding:18px;
+}
+.story-ride-name{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;margin-bottom:12px;}
+.story-stats-row{display:flex;justify-content:space-between;}
+.ss-item{text-align:center;}
+.ss-val{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;color:var(--accent);}
+.ss-lbl{font-size:10px;color:var(--muted);margin-top:2px;}
+.story-share-row{display:flex;gap:10px;width:100%;margin-top:16px;}
+.ssb{
+  flex:1;height:52px;border-radius:14px;display:flex;align-items:center;
+  justify-content:center;gap:7px;font-size:14px;font-weight:600;cursor:pointer;
+  transition:transform 0.15s;
+}
+.ssb:active{transform:scale(0.97);}
+.ssb-ig{background:linear-gradient(135deg,rgba(131,58,180,0.28),rgba(252,176,69,0.18));border:1px solid rgba(252,176,69,0.38);color:#F9C74F;}
+.ssb-save{background:rgba(30,136,229,0.15);border:1px solid rgba(30,136,229,0.38);color:#42A5F5;}
+
+/* ══════════════════════════════════
+   ANIMATIONS & HELPERS
+══════════════════════════════════ */
+.fade-in{animation:fadeIn 0.4s ease forwards;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+/* Live timer animation */
+#live-timer-display{animation:timerGlow 2s ease-in-out infinite;}
+@keyframes timerGlow{0%,100%{text-shadow:0 0 12px var(--glow-green)}50%{text-shadow:0 0 28px rgba(0,230,118,0.7)}}
+
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ══════ SPLASH ══════ -->
+<div class="screen active" id="splash">
+  <div class="splash-bg"></div>
+  <div class="splash-grid"></div>
+  <div class="splash-body">
+    <div class="splash-icon">🏍️</div>
+    <div class="splash-name">RideSync</div>
+    <div class="splash-tag">Ride Together · Stay Safe</div>
+    <div class="splash-loader">
+      <div class="ld"></div><div class="ld"></div><div class="ld"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ ONBOARDING 1 ══════ -->
+<div class="screen" id="ob1">
+  <div class="status-bar">
+    <span class="status-time">9:41</span>
+    <span class="status-icons">●●● 📶 🔋</span>
+  </div>
+  <span class="ob-skip" onclick="goTo('login')">Skip</span>
+  <div class="ob-visual">
+    <div class="ob-ring" style="width:280px;height:280px;border-color:rgba(30,136,229,0.18);"></div>
+    <div class="ob-ring" style="width:200px;height:200px;border-color:rgba(30,136,229,0.28);"></div>
+    <div class="ob-emoji">🗺️</div>
+  </div>
+  <div class="ob-bottom">
+    <div class="ob-dots">
+      <div class="ob-dot active"></div><div class="ob-dot"></div><div class="ob-dot"></div>
+    </div>
+    <div class="ob-h">Plan Your <span style="color:var(--accent)">Perfect Route</span></div>
+    <div class="ob-p">Set waypoints, choose your trail, and share the plan with your whole squad before every adventure.</div>
+    <button class="btn btn-primary" onclick="goTo('ob2')">Next →</button>
+  </div>
+</div>
+
+<!-- ══════ ONBOARDING 2 ══════ -->
+<div class="screen" id="ob2">
+  <div class="status-bar">
+    <span class="status-time">9:41</span>
+    <span class="status-icons">●●● 📶 🔋</span>
+  </div>
+  <span class="ob-skip" onclick="goTo('login')">Skip</span>
+  <div class="ob-visual">
+    <div class="ob-ring" style="width:280px;height:280px;border-color:rgba(66,165,245,0.18);"></div>
+    <div class="ob-ring" style="width:200px;height:200px;border-color:rgba(66,165,245,0.28);"></div>
+    <div class="ob-emoji" style="filter:drop-shadow(0 0 30px rgba(66,165,245,0.5))">👥</div>
+  </div>
+  <div class="ob-bottom">
+    <div class="ob-dots">
+      <div class="ob-dot"></div><div class="ob-dot active"></div><div class="ob-dot"></div>
+    </div>
+    <div class="ob-h">Ride <span style="color:#42A5F5">Together</span> in Real-Time</div>
+    <div class="ob-p">See every rider's live position, speed, and status on your shared map as it happens.</div>
+    <button class="btn btn-primary" onclick="goTo('ob3')">Next →</button>
+  </div>
+</div>
+
+<!-- ══════ ONBOARDING 3 ══════ -->
+<div class="screen" id="ob3">
+  <div class="status-bar">
+    <span class="status-time">9:41</span>
+    <span class="status-icons">●●● 📶 🔋</span>
+  </div>
+  <div class="ob-visual">
+    <div class="ob-ring" style="width:280px;height:280px;border-color:rgba(0,230,118,0.18);"></div>
+    <div class="ob-ring" style="width:200px;height:200px;border-color:rgba(0,230,118,0.28);"></div>
+    <div class="ob-emoji" style="filter:drop-shadow(0 0 30px rgba(0,230,118,0.5))">🛡️</div>
+  </div>
+  <div class="ob-bottom">
+    <div class="ob-dots">
+      <div class="ob-dot"></div><div class="ob-dot"></div><div class="ob-dot active"></div>
+    </div>
+    <div class="ob-h">Instant <span style="color:var(--accent)">SOS</span> Protection</div>
+    <div class="ob-p">One tap sends your live location to all squad members and emergency contacts immediately.</div>
+    <button class="btn btn-accent" onclick="goTo('login')">Get Started →</button>
+  </div>
+</div>
+
+<!-- ══════ LOGIN ══════ -->
+<div class="screen" id="login">
+  <div class="status-bar" style="background:var(--bg);">
+    <span class="status-time">9:41</span>
+    <span class="status-icons">●●● 📶 🔋</span>
+  </div>
+  <div class="scrollable" style="flex:1;padding:16px 24px calc(24px + env(safe-area-inset-bottom,0px));">
+    <div class="login-hero">👋</div>
+    <div class="login-h">Welcome back</div>
+    <div class="login-sub">Sign in to your account</div>
+    <div class="inp-wrap">
+      <div class="inp-label">Email</div>
+      <input class="inp" type="email" placeholder="you@ridesync.app" value="alex@ridesync.app">
+    </div>
+    <div class="inp-wrap">
+      <div class="inp-label">Password</div>
+      <input class="inp" type="password" placeholder="••••••••" value="password">
+    </div>
+    <div class="forgot">Forgot password?</div>
+    <button class="btn btn-primary" onclick="goTo('home')" style="margin-bottom:20px">Sign In</button>
+    <div class="or-div"><div class="or-line"></div><div class="or-txt">or continue with</div><div class="or-line"></div></div>
+    <div class="social-btn" onclick="goTo('home')">🍎 &nbsp;Continue with Apple</div>
+    <div class="social-btn" onclick="goTo('home')">🔵 &nbsp;Continue with Google</div>
+    <div class="reg-txt">Don't have an account? <span onclick="goTo('home')">Sign up</span></div>
+  </div>
+</div>
+
+<!-- ══════ HOME ══════ -->
+<div class="screen" id="home">
+  <div class="status-bar"><span class="status-time">9:41</span><span class="status-icons">●●● 📶 🔋</span></div>
+  <div class="scrollable" style="flex:1;">
+    <div class="home-header">
+      <div>
+        <div class="home-greet">Good morning,</div>
+        <div class="home-name">Alex Rider 👋</div>
+      </div>
+      <div class="avatar-circle" onclick="goTo('profile')">🧑</div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card blue"><div class="stat-ico">📍</div><div class="stat-val">248</div><div class="stat-lbl">Total KM</div></div>
+      <div class="stat-card green"><div class="stat-ico">🏆</div><div class="stat-val">17</div><div class="stat-lbl">Rides</div></div>
+      <div class="stat-card red"><div class="stat-ico">👥</div><div class="stat-val">6</div><div class="stat-lbl">Squad</div></div>
+    </div>
+    <div class="sec-hd"><div class="sec-title">Active Rides</div><div class="sec-link">See all</div></div>
+    <div class="ride-card" onclick="goTo('live')">
+      <div class="ride-ico">🏔️</div>
+      <div class="ride-info"><div class="ride-name">Mountain Loop</div><div class="ride-meta">5 riders · 3km away</div></div>
+      <div class="badge badge-live">● LIVE</div>
+    </div>
+    <div class="sec-hd" style="margin-top:8px"><div class="sec-title">Upcoming</div><div class="sec-link">View all</div></div>
+    <div class="ride-card" onclick="goTo('create')">
+      <div class="ride-ico">🏙️</div>
+      <div class="ride-info"><div class="ride-name">City Night Ride</div><div class="ride-meta">Tomorrow · 9:00 PM</div></div>
+      <div class="badge badge-soon">Soon</div>
+    </div>
+    <div class="ride-card" onclick="goTo('create')">
+      <div class="ride-ico">🌅</div>
+      <div class="ride-info"><div class="ride-name">Sunrise Highway</div><div class="ride-meta">Sat · 6:30 AM</div></div>
+      <div class="badge badge-soon">Soon</div>
+    </div>
+    <button class="btn btn-primary start-btn" onclick="goTo('create')">🚀 &nbsp;Start New Ride</button>
+    <div style="height:16px"></div>
+  </div>
+  <div class="bottom-nav">
+    <div class="nav-item active" onclick="goTo('home')"><div class="nav-icon">🏠</div><div>Home</div><div class="nav-dot"></div></div>
+    <div class="nav-item" onclick="goTo('create')"><div class="nav-icon">🗺️</div><div>Rides</div><div class="nav-dot"></div></div>
+    <div class="nav-item" onclick="showAlert('squad')"><div class="nav-icon">👥</div><div>Squad</div><div class="nav-dot"></div></div>
+    <div class="nav-item" onclick="goTo('profile')"><div class="nav-icon">👤</div><div>Profile</div><div class="nav-dot"></div></div>
+  </div>
+</div>
+
+<!-- ══════ CREATE RIDE ══════ -->
+<div class="screen" id="create">
+  <div class="status-bar"><span class="status-time">9:41</span><span class="status-icons">●●● 📶 🔋</span></div>
+  <div class="topbar">
+    <div class="back-btn" onclick="goBack()">←</div>
+    <div class="topbar-title">Create Ride</div>
+    <div style="width:38px"></div>
+  </div>
+  <div class="scrollable" style="flex:1;padding:0 20px 8px;">
+    <div class="inp-wrap" style="margin-top:4px">
+      <div class="inp-label">Ride Name</div>
+      <input class="inp" type="text" value="Mountain Loop Express" placeholder="Name your ride...">
+    </div>
+    <div class="inp-wrap">
+      <div class="inp-label">Ride Type</div>
+      <div class="type-sel">
+        <div class="type-chip sel" onclick="selectType(this)">🏔️ Offroad</div>
+        <div class="type-chip" onclick="selectType(this)">🏙️ City</div>
+        <div class="type-chip" onclick="selectType(this)">🛣️ Highway</div>
+      </div>
+    </div>
+    <div class="inp-wrap">
+      <div class="inp-label">Start Point</div>
+      <div class="inp"><span>📍</span><span style="flex:1">Current Location</span><span style="font-size:12px;color:var(--primary)">GPS</span></div>
+    </div>
+    <div class="inp-wrap">
+      <div class="inp-label">Destination</div>
+      <input class="inp" type="text" placeholder="Search location...">
+    </div>
+    <div class="inp-wrap">
+      <div class="inp-label">Date &amp; Time</div>
+      <input class="inp" type="datetime-local" style="color:var(--text)">
+    </div>
+    <div class="inp-wrap">
+      <div class="inp-label">Invite Riders</div>
+      <div class="invite-scroll">
+        <div class="invite-chip sel" onclick="toggleInvite(this)"><div class="inv-av">🧑</div><div class="inv-name">Raj</div></div>
+        <div class="invite-chip" onclick="toggleInvite(this)"><div class="inv-av">👱</div><div class="inv-name">Priya</div></div>
+        <div class="invite-chip" onclick="toggleInvite(this)"><div class="inv-av">🧔</div><div class="inv-name">Sam</div></div>
+        <div class="invite-chip" onclick="toggleInvite(this)"><div class="inv-av">🧕</div><div class="inv-name">Meena</div></div>
+        <div class="invite-chip" style="border-style:dashed;color:var(--muted)"><span>+</span><div class="inv-name">Add</div></div>
+      </div>
+    </div>
+  </div>
+  <button class="btn btn-primary cr-btn" onclick="goTo('live')">🚀 &nbsp;Create &amp; Start Ride</button>
+</div>
+
+<!-- ══════ LIVE RIDE ══════ -->
+<div class="screen" id="live" style="background:#0B1D30;">
+  <!-- Map -->
+  <div class="map-bg"></div>
+  <svg class="map-svg" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="rg" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" style="stop-color:#00E676"/>
+        <stop offset="60%" style="stop-color:#1E88E5"/>
+        <stop offset="100%" style="stop-color:#42A5F5"/>
+      </linearGradient>
+      <filter id="gf"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="gf2"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <!-- Road shadow -->
+    <path d="M 40 820 Q 120 640 200 500 T 310 300 T 360 120" stroke="rgba(255,255,255,0.04)" stroke-width="22" fill="none" stroke-linecap="round"/>
+    <path d="M 40 820 Q 120 640 200 500 T 310 300 T 360 120" stroke="rgba(255,255,255,0.07)" stroke-width="2" fill="none" stroke-linecap="round" stroke-dasharray="8 5"/>
+    <!-- Full route -->
+    <path d="M 40 820 Q 120 640 200 500 T 310 300 T 360 120" stroke="rgba(30,136,229,0.5)" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <!-- Traveled -->
+    <path d="M 40 820 Q 120 640 200 500 T 270 360" stroke="url(#rg)" stroke-width="5" fill="none" stroke-linecap="round" filter="url(#gf)"/>
+    <!-- Side road -->
+    <path d="M 100 500 L 340 470" stroke="rgba(255,255,255,0.03)" stroke-width="16" fill="none"/>
+    <path d="M 100 500 L 340 470" stroke="rgba(255,255,255,0.05)" stroke-width="1.5" fill="none" stroke-dasharray="6 5"/>
+    <!-- Start -->
+    <circle cx="40" cy="820" r="9" fill="#00E676" filter="url(#gf2)"/>
+    <circle cx="40" cy="820" r="5" fill="#00E676"/>
+    <!-- End -->
+    <circle cx="360" cy="120" r="14" fill="rgba(30,136,229,0.2)"/>
+    <circle cx="360" cy="120" r="8" fill="#1E88E5"/>
+  </svg>
+
+  <!-- Rider pins -->
+  <div class="rider-pin" style="top:43%;left:57%">
+    <div class="pin-av leader">👑</div>
+    <div class="pin-label">You (Leader)</div>
+  </div>
+  <div class="rider-pin" style="top:52%;left:28%">
+    <div class="pin-av">🏍</div>
+    <div class="pin-label">Raj</div>
+  </div>
+  <div class="rider-pin" style="top:47%;left:75%">
+    <div class="pin-av">🏍</div>
+    <div class="pin-label">Sam</div>
+  </div>
+
+  <!-- Compass -->
+  <div class="map-compass">🧭</div>
+
+  <!-- Top bar -->
+  <div class="live-topbar">
+    <div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="back-btn" onclick="goBack()" style="background:rgba(15,23,42,0.7)">←</div>
+        <div>
+          <div class="live-ride-name">Mountain Loop</div>
+          <div class="live-rider-count">5 riders active</div>
+        </div>
+      </div>
+    </div>
+    <div style="text-align:right">
+      <div class="live-timer" id="live-timer-display">01:24:36</div>
+      <div class="live-badge" style="margin-left:auto;width:fit-content"><div class="live-dot"></div>LIVE</div>
+    </div>
+  </div>
+
+  <!-- Riders strip -->
+  <div class="riders-strip" style="top:130px;">
+    <div class="rider-chip-sm"><div class="chip-av" style="background:linear-gradient(135deg,#00E676,#00BFA5)">👑</div>You</div>
+    <div class="rider-chip-sm"><div class="chip-av">R</div>Raj · 1.2km back</div>
+    <div class="rider-chip-sm"><div class="chip-av" style="background:linear-gradient(135deg,#9C27B0,#BA68C8)">S</div>Sam · 800m</div>
+    <div class="rider-chip-sm"><div class="chip-av" style="background:linear-gradient(135deg,#F57C00,#FFB74D)">P</div>Priya · on route</div>
+  </div>
+
+  <!-- Floating buttons -->
+  <div class="float-btns">
+    <div class="float-btn" title="Recenter">🎯</div>
+    <div class="float-btn" title="Voice">🎙️</div>
+    <div class="float-btn sos-float" onclick="goTo('sos')" title="SOS">🆘</div>
+  </div>
+
+  <!-- Bottom panel -->
+  <div class="live-bottom">
+    <div class="panel-stats">
+      <div class="ps"><div class="ps-val blue">24.8</div><div class="ps-lbl">km</div></div>
+      <div class="ps"><div class="ps-val green">67</div><div class="ps-lbl">km/h</div></div>
+      <div class="ps"><div class="ps-val yellow">4/5</div><div class="ps-lbl">Online</div></div>
+    </div>
+    <div class="panel-btns">
+      <div class="pb" onclick="showAlert('warning')">⚠️ Alert</div>
+      <div class="pb" onclick="showAlert('offroute')">📍 Waypoint</div>
+      <div class="pb end" onclick="goTo('summary')">🛑 End Ride</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ SOS ══════ -->
+<div class="screen" id="sos">
+  <div class="sos-bg"></div>
+  <div class="sos-rings">
+    <div class="sos-ring"></div><div class="sos-ring"></div><div class="sos-ring"></div>
+  </div>
+  <div class="status-bar" style="position:relative;z-index:10;"><span class="status-time">9:41</span><span class="status-icons">●●● 📶 🔋</span></div>
+  <div class="sos-topbar">
+    <div class="back-btn" onclick="goBack()" style="background:rgba(255,255,255,0.07)">←</div>
+    <div class="sos-mode-lbl">EMERGENCY MODE</div>
+    <div style="width:38px"></div>
+  </div>
+  <div class="sos-body">
+    <div class="sos-btn-main" onclick="showAlert('sos-sent')">
+      🆘
+      <div class="sos-btn-lbl">SOS</div>
+    </div>
+    <div class="sos-title">Send Emergency Alert</div>
+    <div class="sos-desc">Your live GPS location will be instantly shared with all squad members and your emergency contacts.</div>
+    <div class="sos-acts">
+      <div class="sos-act sos-call">📞 Call 112</div>
+      <div class="sos-act sos-share" onclick="showAlert('sos-sent')">📡 Share Location</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ RIDE SUMMARY ══════ -->
+<div class="screen" id="summary">
+  <div class="status-bar"><span class="status-time">9:41</span><span class="status-icons">●●● 📶 🔋</span></div>
+  <div class="scrollable" style="flex:1;">
+    <div class="sum-hero">
+      <div class="sum-trophy">🏆</div>
+      <div class="sum-title">Ride Complete!</div>
+      <div class="sum-date">Mountain Loop · Today, 4:15 PM</div>
+    </div>
+    <div class="sum-big">
+      <div class="big-stat"><div class="big-val">48.6</div><div class="big-unit">km</div><div class="big-lbl">Distance</div></div>
+      <div style="width:1px;background:var(--border)"></div>
+      <div class="big-stat"><div class="big-val">2:14</div><div class="big-unit">hrs</div><div class="big-lbl">Duration</div></div>
+    </div>
+    <div class="sum-grid">
+      <div class="sum-sc"><div class="sum-si">⚡</div><div class="sum-sv" style="color:#42A5F5">72 km/h</div><div class="sum-sl">Top Speed</div></div>
+      <div class="sum-sc"><div class="sum-si">📊</div><div class="sum-sv" style="color:#FFC107">48 km/h</div><div class="sum-sl">Avg Speed</div></div>
+      <div class="sum-sc"><div class="sum-si">⛰️</div><div class="sum-sv" style="color:var(--accent)">+420m</div><div class="sum-sl">Elevation</div></div>
+      <div class="sum-sc"><div class="sum-si">👥</div><div class="sum-sv" style="color:#CE93D8">5/5</div><div class="sum-sl">All Arrived</div></div>
+    </div>
+    <div class="riders-sec">
+      <div class="sec-title" style="margin-bottom:12px">Riders</div>
+      <div class="rider-row"><div class="rr-av">👑</div><div class="rr-name">Alex (You)</div><div class="rr-dist" style="color:var(--accent)">48.6 km</div></div>
+      <div class="rider-row"><div class="rr-av">🧑</div><div class="rr-name">Raj</div><div class="rr-dist">47.2 km</div></div>
+      <div class="rider-row"><div class="rr-av">👱</div><div class="rr-name">Priya</div><div class="rr-dist">48.1 km</div></div>
+      <div class="rider-row"><div class="rr-av">🧔</div><div class="rr-name">Sam</div><div class="rr-dist">46.8 km</div></div>
+      <div class="rider-row"><div class="rr-av">🧕</div><div class="rr-name">Meena</div><div class="rr-dist">47.9 km</div></div>
+    </div>
+    <button class="btn btn-accent share-story-btn" onclick="goTo('story')">🔗 &nbsp;Share Ride Story</button>
+  </div>
+  <div class="bottom-nav">
+    <div class="nav-item" onclick="goTo('home')"><div class="nav-icon">🏠</div><div>Home</div><div class="nav-dot"></div></div>
+    <div class="nav-item active"><div class="nav-icon">🗺️</div><div>Rides</div><div class="nav-dot"></div></div>
+    <div class="nav-item" onclick="showAlert('squad')"><div class="nav-icon">👥</div><div>Squad</div><div class="nav-dot"></div></div>
+    <div class="nav-item" onclick="goTo('profile')"><div class="nav-icon">👤</div><div>Profile</div><div class="nav-dot"></div></div>
+  </div>
+</div>
+
+<!-- ══════ STORY SHARE ══════ -->
+<div class="screen" id="story">
+  <div class="story-bg"></div>
+  <div class="status-bar" style="position:relative;z-index:2;"><span class="status-time">9:41</span><span class="status-icons">●●● 📶 🔋</span></div>
+  <div class="topbar" style="position:relative;z-index:2;">
+    <div class="back-btn" onclick="goBack()">←</div>
+    <div class="topbar-title">Ride Story 🎬</div>
+    <div style="width:38px"></div>
+  </div>
+  <div class="story-body">
+    <div class="story-card">
+      <div class="story-map-grid"></div>
+      <svg class="story-svg" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="srg" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#00E676"/>
+            <stop offset="100%" style="stop-color:#1E88E5"/>
+          </linearGradient>
+          <filter id="sgf"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <path d="M 50 95% Q 25% 75% 35% 55% T 55% 35% T 80% 12%" stroke="url(#srg)" stroke-width="5" fill="none" stroke-linecap="round" filter="url(#sgf)" vector-effect="non-scaling-stroke"/>
+        <path d="M 50 420 Q 90 340 120 270 T 185 175 T 260 90 T 320 30" stroke="url(#srg)" stroke-width="5" fill="none" stroke-linecap="round" filter="url(#sgf)"/>
+        <circle cx="50" cy="420" r="9" fill="#00E676"/>
+        <circle cx="320" cy="30" r="9" fill="#1E88E5"/>
+        <circle cx="320" cy="30" r="18" fill="rgba(30,136,229,0.2)"/>
+      </svg>
+      <div class="story-overlay-inner">
+        <div class="story-brand-row">
+          <div class="story-brand"><div class="story-bdot"></div>RideSync</div>
+          <div class="story-date-lbl">Feb 26, 2026</div>
+        </div>
+        <div class="story-stats-card">
+          <div class="story-ride-name">Mountain Loop Express 🏔️</div>
+          <div class="story-stats-row">
+            <div class="ss-item"><div class="ss-val">48.6</div><div class="ss-lbl">km</div></div>
+            <div class="ss-item"><div class="ss-val">2:14</div><div class="ss-lbl">hrs</div></div>
+            <div class="ss-item"><div class="ss-val">72</div><div class="ss-lbl">top km/h</div></div>
+            <div class="ss-item"><div class="ss-val">5</div><div class="ss-lbl">riders</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="story-share-row">
+      <div class="ssb ssb-ig" onclick="showAlert('shared')">📱 Instagram</div>
+      <div class="ssb ssb-save" onclick="showAlert('saved')">💾 Save</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ PROFILE ══════ -->
+<div class="screen" id="profile">
+  <div class="status-bar"><span class="status-time">9:41</span><span class="status-icons">●●● 📶 🔋</span></div>
+  <div class="scrollable" style="flex:1;">
+    <div class="prof-hero">
+      <div class="prof-av-wrap">
+        <div class="prof-av">🧑</div>
+        <div class="prof-status-dot"></div>
+      </div>
+      <div class="prof-name">Alex Rider</div>
+      <div class="prof-un">@alexrides · Ludhiana, PB 🇮🇳</div>
+      <div class="prof-stats">
+        <div class="ps-item"><div class="ps-val2">248</div><div class="ps-lbl2">Total KM</div></div>
+        <div class="ps-item"><div class="ps-val2">17</div><div class="ps-lbl2">Rides</div></div>
+        <div class="ps-item"><div class="ps-val2">6</div><div class="ps-lbl2">Friends</div></div>
+      </div>
+    </div>
+    <div class="prof-menu">
+      <div class="menu-item" onclick="showAlert('rides')">
+        <div class="menu-ico mi-blue">🏍️</div><div class="menu-txt">My Rides</div><div class="menu-arr">›</div>
+      </div>
+      <div class="menu-item" onclick="showAlert('squad')">
+        <div class="menu-ico mi-green">👥</div><div class="menu-txt">My Squad</div><div class="menu-arr">›</div>
+      </div>
+      <div class="menu-item" onclick="showAlert('achievements')">
+        <div class="menu-ico mi-yellow">⭐</div><div class="menu-txt">Achievements</div><div class="menu-arr">›</div>
+      </div>
+      <div class="menu-item" onclick="showAlert('notif')">
+        <div class="menu-ico mi-blue">🔔</div><div class="menu-txt">Notifications</div><div class="menu-arr">›</div>
+      </div>
+      <div class="menu-item" onclick="goTo('sos')">
+        <div class="menu-ico mi-red">🆘</div><div class="menu-txt">Emergency Contacts</div><div class="menu-arr">›</div>
+      </div>
+      <div class="menu-item" onclick="showAlert('settings')">
+        <div class="menu-ico mi-grey">⚙️</div><div class="menu-txt">Settings</div><div class="menu-arr">›</div>
+      </div>
+      <div class="menu-item" onclick="goTo('ob1')" style="margin-top:8px">
+        <div class="menu-ico mi-grey">🚪</div><div class="menu-txt" style="color:var(--muted)">Sign Out</div><div class="menu-arr">›</div>
+      </div>
+    </div>
+  </div>
+  <div class="bottom-nav">
+    <div class="nav-item" onclick="goTo('home')"><div class="nav-icon">🏠</div><div>Home</div><div class="nav-dot"></div></div>
+    <div class="nav-item" onclick="goTo('create')"><div class="nav-icon">🗺️</div><div>Rides</div><div class="nav-dot"></div></div>
+    <div class="nav-item" onclick="showAlert('squad')"><div class="nav-icon">👥</div><div>Squad</div><div class="nav-dot"></div></div>
+    <div class="nav-item active"><div class="nav-icon">👤</div><div>Profile</div><div class="nav-dot"></div></div>
+  </div>
+</div>
+
+<!-- ══════ ALERT OVERLAY ══════ -->
+<div id="alert-overlay" onclick="hideAlert(event)">
+  <div class="alert-sheet" id="alert-sheet">
+    <div class="sheet-handle"></div>
+    <div class="alert-ico-wrap" id="alert-ico-wrap"></div>
+    <div class="alert-title" id="alert-title"></div>
+    <div class="alert-msg" id="alert-msg"></div>
+    <div class="alert-btns" id="alert-btns"></div>
+  </div>
+</div>
+
+<script>
+// ── NAVIGATION ──
+let history = ['splash'];
+let currentScreen = 'splash';
+
+function goTo(id) {
+  const prev = document.getElementById(currentScreen);
+  const next = document.getElementById(id);
+  if (!next || id === currentScreen) return;
+  prev.classList.remove('active');
+  prev.classList.add('prev');
+  next.classList.add('active');
+  history.push(id);
+  currentScreen = id;
+  // cleanup prev after transition
+  setTimeout(() => prev.classList.remove('prev'), 400);
+  // start timer if live
+  if (id === 'live') startTimer();
+}
+
+function goBack() {
+  if (history.length <= 1) return;
+  history.pop();
+  const prevId = history[history.length - 1];
+  const curr = document.getElementById(currentScreen);
+  const prev = document.getElementById(prevId);
+  curr.classList.remove('active');
+  prev.classList.remove('prev');
+  prev.classList.add('active');
+  currentScreen = prevId;
+}
+
+// ── ALERT SYSTEM ──
+const alerts = {
+  warning: {
+    ico: '⚠️', icoClass: 'warning', icoStyle: 'background:rgba(255,193,7,0.15);border:1px solid rgba(255,193,7,0.3)',
+    title: 'Rider Off Route',
+    msg: 'Sam has deviated 500m from the planned route. Send the correct path?',
+    btn1: 'Dismiss', btn2: '📍 Send Route', btn2class: 'aa-warn'
+  },
+  offroute: {
+    ico: '📍', icoClass: '', icoStyle: 'background:rgba(30,136,229,0.15);border:1px solid rgba(30,136,229,0.3)',
+    title: 'Add Waypoint',
+    msg: 'Drop a waypoint at your current location so your squad knows to stop here.',
+    btn1: 'Cancel', btn2: '✅ Add Waypoint', btn2class: 'aa-success'
+  },
+  'sos-sent': {
+    ico: '📡', icoClass: '', icoStyle: 'background:rgba(255,59,48,0.15);border:1px solid rgba(255,59,48,0.3)',
+    title: 'SOS Alert Sent!',
+    msg: 'Your live location has been shared with 5 squad members and 2 emergency contacts.',
+    btn2: '✅ Got It', btn2class: 'aa-success', single: true
+  },
+  shared: {
+    ico: '🎉', icoClass: '', icoStyle: 'background:rgba(0,230,118,0.12);border:1px solid rgba(0,230,118,0.25)',
+    title: 'Story Shared!',
+    msg: 'Your ride story has been shared to Instagram. Your squad will love it! 🔥',
+    btn2: '✅ Awesome!', btn2class: 'aa-success', single: true
+  },
+  saved: {
+    ico: '💾', icoClass: '', icoStyle: 'background:rgba(30,136,229,0.15);border:1px solid rgba(30,136,229,0.3)',
+    title: 'Saved to Gallery',
+    msg: 'Your ride story card has been saved to your photo library.',
+    btn2: '✅ Done', btn2class: 'aa-success', single: true
+  },
+  squad: {
+    ico: '👥', icoClass: '', icoStyle: 'background:rgba(0,230,118,0.12);border:1px solid rgba(0,230,118,0.25)',
+    title: 'Your Squad (6)',
+    msg: 'Raj · Priya · Sam · Meena · Dev · Kiran — All ready for the next ride!',
+    btn2: '🏍️ Invite More', btn2class: 'aa-success', single: true
+  },
+  rides: {
+    ico: '🗺️', icoClass: '', icoStyle: 'background:rgba(30,136,229,0.15);border:1px solid rgba(30,136,229,0.3)',
+    title: '17 Rides Completed',
+    msg: 'Total distance: 248km across mountains, highways, and city streets.',
+    btn2: '📊 View All', btn2class: 'aa-warn', single: true
+  },
+  achievements: {
+    ico: '⭐', icoClass: '', icoStyle: 'background:rgba(255,193,7,0.15);border:1px solid rgba(255,193,7,0.3)',
+    title: 'Achievements',
+    msg: '🏆 Mountain Conqueror · 🚀 Speed Demon · 🛡️ Safety First — 3 of 12 earned!',
+    btn2: '🎯 See All', btn2class: 'aa-warn', single: true
+  },
+  notif: {
+    ico: '🔔', icoClass: '', icoStyle: 'background:rgba(30,136,229,0.15);border:1px solid rgba(30,136,229,0.3)',
+    title: 'Notifications',
+    msg: 'Raj invited you to "Ghat Road Night Ride" this Saturday at 8pm.',
+    btn2: '✅ Accept', btn2class: 'aa-success', single: true
+  },
+  settings: {
+    ico: '⚙️', icoClass: '', icoStyle: 'background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.2)',
+    title: 'Settings',
+    msg: 'Units, map style, notification preferences and account settings.',
+    btn2: '⚙️ Open Settings', btn2class: 'aa-warn', single: true
+  }
+};
+
+function showAlert(type) {
+  const a = alerts[type];
+  if (!a) return;
+  document.getElementById('alert-ico-wrap').innerHTML = a.ico;
+  document.getElementById('alert-ico-wrap').style.cssText = a.icoStyle;
+  document.getElementById('alert-title').textContent = a.title;
+  document.getElementById('alert-msg').textContent = a.msg;
+  const btns = document.getElementById('alert-btns');
+  if (a.single) {
+    btns.innerHTML = `<div class="alert-action ${a.btn2class}" style="flex:1" onclick="hideAlertDirect()">${a.btn2}</div>`;
+  } else {
+    btns.innerHTML = `
+      <div class="alert-dismiss" onclick="hideAlertDirect()">${a.btn1}</div>
+      <div class="alert-action ${a.btn2class}" onclick="hideAlertDirect()">${a.btn2}</div>
+    `;
+  }
+  document.getElementById('alert-overlay').classList.add('show');
+}
+
+function hideAlert(e) {
+  if (e.target === document.getElementById('alert-overlay')) hideAlertDirect();
+}
+function hideAlertDirect() {
+  document.getElementById('alert-overlay').classList.remove('show');
+}
+
+// ── LIVE TIMER ──
+let timerSeconds = 5076; // 1:24:36
+let timerInterval;
+function startTimer() {
+  if (timerInterval) return;
+  timerInterval = setInterval(() => {
+    timerSeconds++;
+    const h = Math.floor(timerSeconds / 3600);
+    const m = Math.floor((timerSeconds % 3600) / 60);
+    const s = timerSeconds % 60;
+    const el = document.getElementById('live-timer-display');
+    if (el) el.textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  }, 1000);
+}
+
+// ── TYPE SELECTOR ──
+function selectType(el) {
+  el.closest('.type-sel').querySelectorAll('.type-chip').forEach(c => c.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+// ── INVITE TOGGLE ──
+function toggleInvite(el) {
+  if (el.querySelector('.inv-name').textContent === 'Add') return;
+  el.classList.toggle('sel');
+}
+
+// ── SPLASH AUTO-ADVANCE ──
+setTimeout(() => goTo('ob1'), 2400);
+
+// ── RANDOM SOS ALERT on live screen (demo) ──
+// Uncomment to demo: setTimeout(() => { if(currentScreen==='live') showAlert('warning'); }, 8000);
+</script>
+</body>
+</html>
