@@ -1,1279 +1,1507 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0F172A">
-<title>RideSync</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap" rel="stylesheet">
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RideLink</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --primary:#1E88E5;
-  --primary-dark:#1565C0;
-  --accent:#00E676;
-  --accent-dark:#00BFA5;
-  --bg:#0F172A;
-  --card:#1E293B;
-  --card2:#162032;
-  --error:#FF3B30;
-  --text:#FFFFFF;
-  --muted:#94A3B8;
-  --border:rgba(255,255,255,0.08);
-  --glow-blue:rgba(30,136,229,0.4);
-  --glow-green:rgba(0,230,118,0.35);
-  --radius:18px;
-  --safe-top:env(safe-area-inset-top,0px);
-  --safe-bottom:env(safe-area-inset-bottom,0px);
+  --red:#e63946;--red-dim:rgba(230,57,70,.13);--red-glow:rgba(230,57,70,.35);
+  --navy:#1d3557;--bg:#060608;--s1:#0e0e12;--s2:#14141a;--s3:#1c1c24;
+  --border:rgba(255,255,255,.07);--border2:rgba(255,255,255,.13);
+  --text:#f0f0f0;--muted:#555;--muted2:#888;
+  --green:#2ecc71;--amber:#f39c12;--blue:#457b9d;
 }
-html,body{
-  width:100%;height:100%;
-  background:#060D1A;
-  overflow:hidden;
-  font-family:'DM Sans',sans-serif;
-  color:var(--text);
-  -webkit-font-smoothing:antialiased;
-}
-#app{
-  width:100%;height:100%;
-  position:relative;
-  overflow:hidden;
-  background:var(--bg);
-}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;overflow:hidden}
 
-/* ── SCREEN SYSTEM ── */
-.screen{
-  position:absolute;inset:0;
-  display:flex;flex-direction:column;
-  background:var(--bg);
-  transform:translateX(100%);
-  transition:transform 0.38s cubic-bezier(0.4,0,0.2,1);
-  will-change:transform;
-  overflow:hidden;
-}
-.screen.active{transform:translateX(0);}
-.screen.prev{transform:translateX(-30%);}
+/* grain */
+body::before{content:'';position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:9998;opacity:.5}
 
-/* Status bar spacer */
-.status-bar{
-  height:calc(44px + var(--safe-top));
-  padding-top:var(--safe-top);
-  display:flex;align-items:flex-end;justify-content:space-between;
-  padding-left:20px;padding-right:20px;padding-bottom:6px;
-  font-size:12px;font-weight:600;
-  position:relative;z-index:10;
-  flex-shrink:0;
-}
-.status-time{font-size:15px;font-weight:700;}
-.status-icons{display:flex;gap:5px;align-items:center;font-size:13px;}
+/* ═══ SCREENS ═══ */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
+  opacity:0;pointer-events:none;transform:translateY(18px);
+  transition:opacity .42s cubic-bezier(.4,0,.2,1),transform .42s cubic-bezier(.4,0,.2,1)}
+.screen.active{opacity:1;pointer-events:all;transform:translateY(0)}
 
-.scrollable{overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
-.scrollable::-webkit-scrollbar{display:none;}
+/* ═══ AUTH SCREENS (LOGIN / SIGNUP / FORGOT) ═══ */
+#login,#signup,#forgot{justify-content:center;background:var(--bg)}
 
-/* ── BUTTONS ── */
-.btn{
-  width:100%;height:56px;border:none;border-radius:16px;
-  font-family:'DM Sans',sans-serif;font-size:16px;font-weight:600;
-  cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;
-  transition:transform 0.15s,opacity 0.15s;
-  flex-shrink:0;
-}
-.btn:active{transform:scale(0.97);opacity:0.9;}
-.btn-primary{background:linear-gradient(135deg,var(--primary),#42A5F5);color:#fff;box-shadow:0 8px 24px var(--glow-blue);}
-.btn-accent{background:linear-gradient(135deg,var(--accent),var(--accent-dark));color:#07201A;box-shadow:0 8px 24px var(--glow-green);}
-.btn-ghost{background:rgba(255,255,255,0.06);border:1px solid var(--border);color:var(--muted);}
-.btn-danger{background:rgba(255,59,48,0.15);border:1px solid rgba(255,59,48,0.4);color:#FF6B6B;}
+/* Big ambient glow */
+.auth-glow{position:absolute;top:-200px;left:50%;transform:translateX(-50%);
+  width:680px;height:680px;border-radius:50%;
+  background:radial-gradient(ellipse,rgba(230,57,70,.08) 0%,transparent 68%);
+  animation:gpulse 5s ease-in-out infinite;pointer-events:none}
+@keyframes gpulse{0%,100%{transform:translateX(-50%) scale(1);opacity:.7}50%{transform:translateX(-50%) scale(1.12);opacity:1}}
 
-/* ── INPUT ── */
-.inp-wrap{margin-bottom:16px;}
-.inp-label{font-size:11px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
-.inp{
-  width:100%;height:54px;background:var(--card);border:1.5px solid var(--border);
-  border-radius:14px;padding:0 16px;color:var(--text);font-size:15px;
-  font-family:'DM Sans',sans-serif;outline:none;
-  display:flex;align-items:center;gap:12px;
-}
-.inp:focus,.inp.focused{border-color:var(--primary);box-shadow:0 0 0 3px rgba(30,136,229,0.15);}
-input.inp{background:var(--card);border:1.5px solid var(--border);color:var(--text);}
-input.inp::placeholder{color:rgba(255,255,255,0.25);}
-input.inp:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(30,136,229,0.15);}
+/* grid bg lines */
+.auth-grid{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:.04}
+.auth-grid::before{content:'';position:absolute;inset:-50%;
+  background-image:linear-gradient(var(--border2) 1px,transparent 1px),linear-gradient(90deg,var(--border2) 1px,transparent 1px);
+  background-size:48px 48px}
 
-/* ── CARDS ── */
-.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);}
+.auth-inner{position:relative;z-index:1;width:100%;max-width:400px;padding:0 24px;display:flex;flex-direction:column;align-items:center}
 
-/* ── TOP BAR ── */
-.topbar{
-  display:flex;align-items:center;justify-content:space-between;
-  padding:0 20px 16px;flex-shrink:0;
-}
-.topbar-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;}
-.back-btn{
-  width:38px;height:38px;border-radius:50%;
-  background:var(--card);border:1px solid var(--border);
-  display:flex;align-items:center;justify-content:center;
-  font-size:18px;cursor:pointer;flex-shrink:0;
-}
-.back-btn:active{transform:scale(0.93);}
+.auth-logo{display:flex;flex-direction:column;align-items:center;margin-bottom:36px}
+.auth-logo-icon{font-size:44px;animation:flt 3.5s ease-in-out infinite;margin-bottom:10px}
+@keyframes flt{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.auth-logo-text{font-family:'Bebas Neue',sans-serif;font-size:62px;letter-spacing:5px;color:#fff;line-height:1}
+.auth-logo-text span{color:var(--red)}
+.auth-tagline{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-top:4px}
 
-/* ── BOTTOM NAV ── */
-.bottom-nav{
-  display:flex;
-  padding:10px 8px calc(10px + var(--safe-bottom));
-  background:var(--card);border-top:1px solid var(--border);
-  flex-shrink:0;
-}
-.nav-item{
-  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
-  font-size:10px;font-weight:500;color:var(--muted);cursor:pointer;
-  transition:color 0.2s;padding:4px 0;
-}
-.nav-item.active{color:var(--primary);}
-.nav-icon{font-size:22px;line-height:1;}
-.nav-dot{width:5px;height:5px;border-radius:50%;background:var(--primary);opacity:0;}
-.nav-item.active .nav-dot{opacity:1;}
+/* Auth card */
+.auth-card{width:100%;background:var(--s1);border:1px solid var(--border2);border-radius:12px;padding:28px 24px;
+  box-shadow:0 24px 60px rgba(0,0,0,.5)}
 
-/* ══════════════════════════════════
-   SCREEN: SPLASH
-══════════════════════════════════ */
-#splash{transform:translateX(0);background:var(--bg);}
-.splash-bg{
-  position:absolute;inset:0;
-  background:radial-gradient(ellipse 300px 320px at 50% 42%,rgba(30,136,229,0.2) 0%,transparent 70%),
-             radial-gradient(ellipse 200px 200px at 75% 75%,rgba(0,230,118,0.1) 0%,transparent 70%);
-}
-.splash-grid{
-  position:absolute;inset:0;
-  background-image:linear-gradient(rgba(255,255,255,0.03) 1px,transparent 1px),
-                   linear-gradient(90deg,rgba(255,255,255,0.03) 1px,transparent 1px);
-  background-size:40px 40px;
-}
-.splash-body{
-  position:relative;z-index:1;flex:1;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
-}
-.splash-icon{
-  width:96px;height:96px;border-radius:30px;
-  background:linear-gradient(135deg,var(--primary),#42A5F5);
-  display:flex;align-items:center;justify-content:center;font-size:46px;
-  box-shadow:0 0 50px var(--glow-blue),0 20px 40px rgba(0,0,0,0.4);
-  animation:floatY 3s ease-in-out infinite;margin-bottom:24px;
-}
-@keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
-.splash-name{font-family:'Syne',sans-serif;font-size:40px;font-weight:800;letter-spacing:-1.5px;background:linear-gradient(135deg,#fff,#94A3B8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
-.splash-tag{font-size:13px;color:var(--muted);letter-spacing:2.5px;text-transform:uppercase;margin-top:8px;}
-.splash-loader{display:flex;gap:8px;margin-top:60px;}
-.ld{width:8px;height:8px;border-radius:50%;animation:ldPulse 1.4s ease-in-out infinite;}
-.ld:nth-child(1){background:var(--primary);}
-.ld:nth-child(2){background:#42A5F5;animation-delay:0.22s;}
-.ld:nth-child(3){background:var(--accent);animation-delay:0.44s;}
-@keyframes ldPulse{0%,80%,100%{transform:scale(0.5);opacity:0.4}40%{transform:scale(1.3);opacity:1}}
+.auth-card-title{font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:2px;color:#fff;margin-bottom:4px}
+.auth-card-sub{font-size:13px;color:var(--muted2);margin-bottom:24px}
 
-/* ══════════════════════════════════
-   SCREEN: ONBOARDING
-══════════════════════════════════ */
-.ob-visual{
-  flex:1;display:flex;align-items:center;justify-content:center;
-  position:relative;overflow:hidden;
-}
-.ob-ring{
-  position:absolute;border-radius:50%;border:1px solid;
-  top:50%;left:50%;transform:translate(-50%,-50%);
-}
-.ob-emoji{font-size:110px;position:relative;z-index:1;filter:drop-shadow(0 0 30px rgba(30,136,229,0.5));}
-.ob-bottom{padding:24px 24px calc(32px + var(--safe-bottom));}
-.ob-dots{display:flex;gap:8px;margin-bottom:24px;}
-.ob-dot{height:4px;border-radius:2px;background:rgba(255,255,255,0.18);transition:all 0.35s;}
-.ob-dot.active{background:var(--primary);box-shadow:0 0 8px var(--primary);}
-.ob-dot.active{width:28px;}
-.ob-dot:not(.active){width:8px;}
-.ob-h{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;line-height:1.2;letter-spacing:-0.5px;margin-bottom:12px;}
-.ob-p{font-size:15px;color:var(--muted);line-height:1.65;margin-bottom:28px;}
-.ob-skip{position:absolute;top:0;right:20px;font-size:14px;color:var(--muted);padding:8px 0;cursor:pointer;}
+/* Form fields */
+.field-group{display:flex;flex-direction:column;gap:13px;margin-bottom:20px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted2)}
+.field-wrap{position:relative}
+.field-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:15px;pointer-events:none;z-index:1}
+.field input{width:100%;background:var(--s2);border:1px solid var(--border);border-radius:8px;
+  padding:12px 13px 12px 40px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;
+  outline:none;transition:border-color .22s,box-shadow .22s}
+.field input:focus{border-color:rgba(230,57,70,.5);box-shadow:0 0 0 3px rgba(230,57,70,.08)}
+.field input::placeholder{color:var(--muted)}
+.field input.err{border-color:rgba(230,57,70,.7)}
+.field-err{font-family:'DM Mono',monospace;font-size:10px;color:var(--red);letter-spacing:.5px;margin-top:3px;display:none}
+.field-err.show{display:block}
 
-/* ══════════════════════════════════
-   SCREEN: LOGIN
-══════════════════════════════════ */
-#login .scrollable{flex:1;padding:20px 24px calc(24px + var(--safe-bottom));}
-.login-hero{font-size:40px;margin-bottom:12px;}
-.login-h{font-family:'Syne',sans-serif;font-size:30px;font-weight:800;letter-spacing:-0.5px;margin-bottom:6px;}
-.login-sub{color:var(--muted);font-size:15px;margin-bottom:36px;}
-.forgot{text-align:right;color:var(--primary);font-size:13px;font-weight:500;margin-top:-8px;margin-bottom:28px;cursor:pointer;}
-.or-div{display:flex;align-items:center;gap:12px;margin:20px 0;}
-.or-line{flex:1;height:1px;background:var(--border);}
-.or-txt{font-size:13px;color:var(--muted);}
-.social-btn{
-  width:100%;height:52px;background:var(--card);border:1px solid var(--border);
-  border-radius:14px;display:flex;align-items:center;justify-content:center;
-  gap:10px;font-size:14px;font-weight:500;cursor:pointer;margin-bottom:12px;
-  transition:border-color 0.2s,transform 0.15s;
-}
-.social-btn:active{transform:scale(0.98);}
-.reg-txt{text-align:center;font-size:14px;color:var(--muted);margin-top:20px;}
-.reg-txt span{color:var(--primary);font-weight:600;cursor:pointer;}
+/* password toggle */
+.pw-toggle{position:absolute;right:12px;top:50%;transform:translateY(-50%);
+  background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;padding:4px;
+  transition:color .2s}
+.pw-toggle:hover{color:var(--text)}
 
-/* ══════════════════════════════════
-   SCREEN: HOME
-══════════════════════════════════ */
-#home .scrollable{flex:1;padding-bottom:8px;}
-.home-header{padding:0 20px 16px;display:flex;justify-content:space-between;align-items:flex-start;}
-.home-greet{font-size:14px;color:var(--muted);margin-bottom:3px;}
-.home-name{font-family:'Syne',sans-serif;font-size:22px;font-weight:700;}
-.avatar-circle{
-  width:46px;height:46px;border-radius:50%;
-  background:linear-gradient(135deg,var(--primary),var(--accent));
-  display:flex;align-items:center;justify-content:center;font-size:20px;
-  box-shadow:0 0 16px var(--glow-blue);cursor:pointer;flex-shrink:0;
-}
-.stats-row{padding:0 20px;display:flex;gap:12px;margin-bottom:24px;}
-.stat-card{
-  flex:1;background:var(--card);border:1px solid var(--border);border-radius:16px;
-  padding:14px 12px;position:relative;overflow:hidden;
-}
-.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:2px 2px 0 0;}
-.stat-card.blue::before{background:linear-gradient(90deg,var(--primary),transparent);}
-.stat-card.green::before{background:linear-gradient(90deg,var(--accent),transparent);}
-.stat-card.red::before{background:linear-gradient(90deg,var(--error),transparent);}
-.stat-ico{font-size:18px;margin-bottom:6px;}
-.stat-val{font-family:'Syne',sans-serif;font-size:22px;font-weight:700;line-height:1;}
-.stat-lbl{font-size:10px;color:var(--muted);margin-top:3px;font-weight:500;}
-.sec-hd{padding:0 20px;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
-.sec-title{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;}
-.sec-link{font-size:13px;color:var(--primary);font-weight:500;cursor:pointer;}
-.ride-card{
-  margin:0 20px 10px;background:var(--card);border:1px solid var(--border);
-  border-radius:18px;padding:16px;display:flex;gap:14px;align-items:center;
-  cursor:pointer;transition:transform 0.15s,border-color 0.2s;
-}
-.ride-card:active{transform:scale(0.98);}
-.ride-ico{
-  width:50px;height:50px;border-radius:14px;flex-shrink:0;
-  background:linear-gradient(135deg,rgba(30,136,229,0.25),rgba(66,165,245,0.08));
-  border:1px solid rgba(30,136,229,0.25);
-  display:flex;align-items:center;justify-content:center;font-size:24px;
-}
-.ride-info{flex:1;min-width:0;}
-.ride-name{font-weight:600;font-size:15px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.ride-meta{font-size:12px;color:var(--muted);}
-.badge{padding:4px 10px;border-radius:100px;font-size:11px;font-weight:600;white-space:nowrap;}
-.badge-live{background:rgba(0,230,118,0.12);color:var(--accent);border:1px solid rgba(0,230,118,0.3);}
-.badge-soon{background:rgba(30,136,229,0.12);color:#42A5F5;border:1px solid rgba(30,136,229,0.25);}
-.start-btn{margin:16px 20px 0;height:56px;}
+/* strength bar */
+.pw-strength{margin-top:6px;display:none}
+.pw-strength.show{display:block}
+.pw-strength-bar{height:3px;border-radius:2px;background:var(--s3);overflow:hidden;margin-bottom:4px}
+.pw-strength-fill{height:100%;border-radius:2px;transition:width .3s,background .3s;width:0%}
+.pw-strength-label{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase}
 
-/* ══════════════════════════════════
-   SCREEN: CREATE RIDE
-══════════════════════════════════ */
-#create .scrollable{flex:1;padding:0 20px 8px;}
-.type-sel{display:flex;gap:10px;margin-top:4px;}
-.type-chip{
-  flex:1;height:46px;border-radius:12px;display:flex;align-items:center;
-  justify-content:center;gap:6px;font-size:13px;font-weight:500;
-  border:1px solid var(--border);background:var(--card);color:var(--muted);
-  cursor:pointer;transition:all 0.2s;
-}
-.type-chip.sel{background:rgba(30,136,229,0.15);border-color:rgba(30,136,229,0.5);color:#42A5F5;}
-.type-chip:active{transform:scale(0.97);}
-.invite-scroll{display:flex;gap:10px;overflow-x:auto;margin-top:4px;padding-bottom:4px;scrollbar-width:none;}
-.invite-scroll::-webkit-scrollbar{display:none;}
-.invite-chip{
-  display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--border);
-  border-radius:100px;padding:8px 14px 8px 8px;white-space:nowrap;cursor:pointer;
-  transition:border-color 0.2s;
-}
-.invite-chip.sel{border-color:var(--primary);}
-.inv-av{
-  width:30px;height:30px;border-radius:50%;
-  display:flex;align-items:center;justify-content:center;font-size:14px;
-  background:linear-gradient(135deg,var(--primary),#42A5F5);
-}
-.inv-name{font-size:13px;font-weight:500;}
-.cr-btn{margin:20px 20px calc(28px + var(--safe-bottom));}
+/* Checkbox */
+.check-row{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.custom-check{width:18px;height:18px;border-radius:4px;border:1.5px solid var(--border2);
+  background:var(--s2);display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;transition:background .2s,border-color .2s;font-size:11px;color:transparent}
+.custom-check.checked{background:var(--red);border-color:var(--red);color:#fff}
+.check-label{font-size:13px;color:var(--muted2)}
+.check-label a{color:var(--red);text-decoration:none}
+.check-label a:hover{text-decoration:underline}
 
-/* ══════════════════════════════════
-   SCREEN: LIVE RIDE
-══════════════════════════════════ */
-#live{background:#0D2038;}
-.live-topbar{
-  position:absolute;top:0;left:0;right:0;z-index:20;
-  padding:calc(44px + var(--safe-top)) 20px 16px;
-  background:linear-gradient(var(--bg) 35%,transparent);
-  display:flex;justify-content:space-between;align-items:flex-start;
-}
-.live-ride-name{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;}
-.live-rider-count{font-size:12px;color:var(--muted);margin-top:2px;}
-.live-timer{
-  font-family:'Syne',sans-serif;font-size:24px;font-weight:800;
-  color:var(--accent);text-shadow:0 0 20px var(--glow-green);letter-spacing:-1px;
-}
-.live-badge{
-  display:flex;align-items:center;gap:5px;
-  background:rgba(255,59,48,0.15);border:1px solid rgba(255,59,48,0.4);
-  color:#FF6B6B;padding:4px 12px;border-radius:100px;font-size:11px;font-weight:700;
-  margin-top:4px;
-}
-.live-dot{width:7px;height:7px;border-radius:50%;background:var(--error);animation:blinkR 1s infinite;}
-@keyframes blinkR{0%,100%{opacity:1}50%{opacity:0.15}}
-.map-bg{
-  position:absolute;inset:0;
-  background:#0B1D30;
-  background-image:linear-gradient(rgba(30,136,229,0.07) 1px,transparent 1px),
-                   linear-gradient(90deg,rgba(30,136,229,0.07) 1px,transparent 1px);
-  background-size:28px 28px;
-}
-.map-svg{position:absolute;inset:0;width:100%;height:100%;}
-.rider-pin{
-  position:absolute;display:flex;flex-direction:column;align-items:center;gap:3px;
-  transform:translate(-50%,-50%);z-index:10;
-}
-.pin-av{
-  width:40px;height:40px;border-radius:50%;border:3px solid var(--primary);
-  background:linear-gradient(135deg,#1E3A5F,var(--primary));
-  display:flex;align-items:center;justify-content:center;font-size:18px;
-  box-shadow:0 0 18px var(--glow-blue);
-}
-.pin-av.leader{border-color:var(--accent);background:linear-gradient(135deg,#0A2E1A,var(--accent));box-shadow:0 0 18px var(--glow-green);}
-.pin-label{
-  background:rgba(15,23,42,0.92);border:1px solid var(--border);
-  border-radius:8px;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap;
-}
-.map-compass{
-  position:absolute;top:120px;right:16px;width:38px;height:38px;
-  background:rgba(15,23,42,0.85);backdrop-filter:blur(10px);
-  border:1px solid var(--border);border-radius:50%;
-  display:flex;align-items:center;justify-content:center;font-size:18px;z-index:15;
-}
-.float-btns{
-  position:absolute;right:16px;bottom:220px;
-  display:flex;flex-direction:column;gap:10px;z-index:15;
-}
-.float-btn{
-  width:46px;height:46px;border-radius:14px;
-  background:rgba(30,41,59,0.95);backdrop-filter:blur(10px);
-  border:1px solid var(--border);display:flex;align-items:center;justify-content:center;
-  font-size:20px;box-shadow:0 4px 20px rgba(0,0,0,0.35);cursor:pointer;
-  transition:transform 0.15s;
-}
-.float-btn:active{transform:scale(0.92);}
-.float-btn.sos-float{
-  background:rgba(255,59,48,0.2);border-color:rgba(255,59,48,0.5);
-  box-shadow:0 0 20px rgba(255,59,48,0.3);
-}
-.riders-strip{
-  position:absolute;z-index:15;
-  display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;
-  padding:0 16px;
-}
-.riders-strip::-webkit-scrollbar{display:none;}
-.rider-chip-sm{
-  display:flex;align-items:center;gap:6px;
-  background:rgba(15,23,42,0.92);backdrop-filter:blur(10px);
-  border:1px solid var(--border);border-radius:100px;
-  padding:6px 12px 6px 6px;font-size:12px;font-weight:500;white-space:nowrap;
-}
-.chip-av{
-  width:26px;height:26px;border-radius:50%;
-  display:flex;align-items:center;justify-content:center;font-size:13px;
-  background:linear-gradient(135deg,var(--primary),#42A5F5);
-}
-.live-bottom{
-  position:absolute;bottom:0;left:0;right:0;z-index:20;
-  background:var(--card);border-top:1px solid var(--border);
-  padding:14px 16px calc(14px + var(--safe-bottom));
-}
-.panel-stats{display:flex;gap:10px;margin-bottom:12px;}
-.ps{
-  flex:1;background:rgba(255,255,255,0.04);border:1px solid var(--border);
-  border-radius:12px;padding:10px;text-align:center;
-}
-.ps-val{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;line-height:1;}
-.ps-val.blue{color:#42A5F5;}
-.ps-val.green{color:var(--accent);}
-.ps-val.yellow{color:#FFC107;}
-.ps-lbl{font-size:10px;color:var(--muted);margin-top:3px;}
-.panel-btns{display:flex;gap:10px;}
-.pb{
-  flex:1;height:48px;border-radius:14px;border:1px solid var(--border);
-  background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;
-  gap:6px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;
-  transition:transform 0.15s;
-}
-.pb:active{transform:scale(0.97);}
-.pb.end{flex:2;background:rgba(255,59,48,0.14);border-color:rgba(255,59,48,0.4);color:#FF6B6B;}
+/* Auth submit btn */
+.auth-btn{width:100%;padding:14px;background:var(--red);color:#fff;border:none;border-radius:8px;
+  font-family:'DM Sans',sans-serif;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:.3px;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  box-shadow:0 0 28px var(--red-glow);transition:transform .15s,box-shadow .15s,opacity .2s;
+  position:relative;overflow:hidden;margin-bottom:20px}
+.auth-btn:hover{box-shadow:0 0 44px rgba(230,57,70,.55)}
+.auth-btn:active{transform:scale(.98)}
+.auth-btn:disabled{opacity:.5;cursor:not-allowed}
+.auth-btn .rpl{position:absolute;border-radius:50%;background:rgba(255,255,255,.22);
+  animation:rp .5s ease-out forwards;pointer-events:none}
+@keyframes rp{from{width:0;height:0;opacity:1;transform:translate(-50%,-50%)}to{width:260px;height:260px;opacity:0;transform:translate(-50%,-50%)}}
 
-/* ══════════════════════════════════
-   SCREEN: SOS
-══════════════════════════════════ */
-#sos{background:#0A0407;}
-.sos-bg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,rgba(255,59,48,0.22) 0%,transparent 60%);animation:sosBg 1.6s ease-in-out infinite;}
-@keyframes sosBg{0%,100%{opacity:0.5}50%{opacity:1}}
-.sos-rings{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);}
-.sos-ring{
-  position:absolute;border:1px solid rgba(255,59,48,0.28);border-radius:50%;
-  transform:translate(-50%,-50%);animation:ringExp 2.2s ease-out infinite;
-}
-.sos-ring:nth-child(1){width:180px;height:180px;animation-delay:0s;}
-.sos-ring:nth-child(2){width:280px;height:280px;animation-delay:0.6s;}
-.sos-ring:nth-child(3){width:380px;height:380px;animation-delay:1.2s;}
-@keyframes ringExp{0%{opacity:0.8;transform:translate(-50%,-50%) scale(0.75)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.15)}}
-.sos-body{
-  position:relative;z-index:5;flex:1;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  padding:0 28px;
-}
-.sos-btn-main{
-  width:150px;height:150px;border-radius:50%;
-  background:linear-gradient(135deg,#FF3B30,#C0392B);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  font-size:50px;margin-bottom:32px;
-  box-shadow:0 0 60px rgba(255,59,48,0.55),0 20px 40px rgba(0,0,0,0.4);
-  animation:sosBtn 1.6s ease-in-out infinite;cursor:pointer;
-  transition:transform 0.15s;
-}
-.sos-btn-main:active{transform:scale(0.95);}
-@keyframes sosBtn{0%,100%{box-shadow:0 0 60px rgba(255,59,48,0.55),0 20px 40px rgba(0,0,0,0.4)}50%{box-shadow:0 0 90px rgba(255,59,48,0.85),0 20px 40px rgba(0,0,0,0.4)}}
-.sos-btn-lbl{font-family:'Syne',sans-serif;font-size:13px;font-weight:800;color:#fff;letter-spacing:3px;margin-top:6px;}
-.sos-title{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:#FF6B6B;margin-bottom:10px;text-align:center;}
-.sos-desc{font-size:14px;color:rgba(255,255,255,0.45);text-align:center;line-height:1.65;margin-bottom:36px;}
-.sos-acts{display:flex;gap:12px;width:100%;}
-.sos-act{
-  flex:1;height:54px;border-radius:14px;display:flex;align-items:center;
-  justify-content:center;gap:7px;font-size:14px;font-weight:600;cursor:pointer;
-  transition:transform 0.15s;
-}
-.sos-act:active{transform:scale(0.97);}
-.sos-call{background:rgba(255,59,48,0.15);border:1px solid rgba(255,59,48,0.4);color:#FF6B6B;}
-.sos-share{background:rgba(30,136,229,0.15);border:1px solid rgba(30,136,229,0.4);color:#42A5F5;}
-.sos-topbar{
-  position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;
-  padding:0 20px 16px;
-}
-.sos-mode-lbl{font-size:11px;font-weight:700;letter-spacing:1.5px;color:rgba(255,100,100,0.8);}
+/* Spinner inside btn */
+.spin{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fff;
+  border-radius:50%;animation:spin .6s linear infinite;display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
 
-/* ══════════════════════════════════
-   SCREEN: RIDE SUMMARY
-══════════════════════════════════ */
-#summary .scrollable{flex:1;padding-bottom:calc(16px + var(--safe-bottom));}
-.sum-hero{
-  padding:0 24px 24px;
-  background:linear-gradient(135deg,#0F1E35,var(--bg));
-  position:relative;overflow:hidden;
-}
-.sum-hero::after{content:'';position:absolute;bottom:0;left:0;right:0;height:40px;background:linear-gradient(transparent,var(--bg));}
-.sum-trophy{font-size:54px;margin-bottom:12px;}
-.sum-title{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;margin-bottom:4px;}
-.sum-date{font-size:13px;color:var(--muted);}
-.sum-big{
-  padding:20px 24px;display:flex;justify-content:center;gap:28px;
-  border-bottom:1px solid var(--border);
-}
-.big-stat{text-align:center;}
-.big-val{
-  font-family:'Syne',sans-serif;font-size:38px;font-weight:800;
-  background:linear-gradient(135deg,var(--primary),var(--accent));
-  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
-}
-.big-unit{font-size:14px;color:var(--muted);}
-.big-lbl{font-size:12px;color:var(--muted);margin-top:3px;}
-.sum-grid{padding:16px 20px;display:grid;grid-template-columns:1fr 1fr;gap:12px;}
-.sum-sc{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;}
-.sum-si{font-size:20px;margin-bottom:6px;}
-.sum-sv{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;margin-bottom:2px;}
-.sum-sl{font-size:11px;color:var(--muted);}
-.riders-sec{padding:0 20px 16px;}
-.rider-row{
-  display:flex;align-items:center;gap:12px;padding:12px;
-  background:var(--card);border:1px solid var(--border);border-radius:14px;margin-bottom:8px;
-}
-.rr-av{
-  width:38px;height:38px;border-radius:50%;
-  background:linear-gradient(135deg,rgba(30,136,229,0.3),rgba(30,136,229,0.08));
-  border:1px solid rgba(30,136,229,0.3);
-  display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;
-}
-.rr-name{flex:1;font-size:14px;font-weight:600;}
-.rr-dist{font-size:12px;color:var(--muted);}
-.share-story-btn{margin:4px 20px calc(8px + var(--safe-bottom));}
+/* Divider */
+.auth-divider{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.auth-divider::before,.auth-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+.auth-divider span{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:2px}
 
-/* ══════════════════════════════════
-   SCREEN: PROFILE
-══════════════════════════════════ */
-#profile .scrollable{flex:1;}
-.prof-hero{
-  padding:0 0 28px;
-  background:linear-gradient(to bottom,#0D1F38,var(--bg));
-  display:flex;flex-direction:column;align-items:center;position:relative;overflow:hidden;
-}
-.prof-hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(30,136,229,0.15) 0%,transparent 70%);}
-.prof-av-wrap{position:relative;margin-bottom:14px;z-index:1;}
-.prof-av{
-  width:90px;height:90px;border-radius:50%;
-  background:linear-gradient(135deg,var(--primary),var(--accent));
-  display:flex;align-items:center;justify-content:center;font-size:42px;
-  border:3px solid rgba(255,255,255,0.14);box-shadow:0 0 32px var(--glow-blue);
-}
-.prof-status-dot{
-  position:absolute;bottom:5px;right:5px;
-  width:20px;height:20px;background:var(--accent);border-radius:50%;
-  border:2.5px solid var(--bg);box-shadow:0 0 10px var(--glow-green);
-}
-.prof-name{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;position:relative;z-index:1;}
-.prof-un{color:var(--muted);font-size:14px;margin-top:3px;position:relative;z-index:1;}
-.prof-stats{display:flex;gap:36px;margin-top:20px;position:relative;z-index:1;}
-.ps-item{text-align:center;}
-.ps-val2{font-family:'Syne',sans-serif;font-size:22px;font-weight:700;}
-.ps-lbl2{font-size:11px;color:var(--muted);margin-top:2px;}
-.prof-menu{padding:16px 20px;}
-.menu-item{
-  display:flex;align-items:center;gap:14px;padding:15px;
-  background:var(--card);border:1px solid var(--border);border-radius:16px;
-  margin-bottom:10px;cursor:pointer;transition:border-color 0.2s,transform 0.15s;
-}
-.menu-item:active{transform:scale(0.98);}
-.menu-ico{
-  width:42px;height:42px;border-radius:12px;
-  display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;
-}
-.mi-blue{background:rgba(30,136,229,0.15);}
-.mi-green{background:rgba(0,230,118,0.15);}
-.mi-red{background:rgba(255,59,48,0.15);}
-.mi-yellow{background:rgba(255,193,7,0.15);}
-.mi-grey{background:rgba(148,163,184,0.12);}
-.menu-txt{flex:1;font-size:15px;font-weight:500;}
-.menu-arr{color:var(--muted);font-size:16px;}
+/* Social btns */
+.social-btns{display:flex;gap:10px;margin-bottom:22px}
+.social-btn{flex:1;padding:11px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;
+  color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s,border-color .2s}
+.social-btn:hover{background:var(--s3);border-color:var(--border2)}
 
-/* ══════════════════════════════════
-   OVERLAY: ALERT POPUP
-══════════════════════════════════ */
-#alert-overlay{
-  position:fixed;inset:0;z-index:100;
-  background:rgba(0,0,0,0.55);backdrop-filter:blur(5px);
-  display:flex;align-items:flex-end;
-  opacity:0;pointer-events:none;transition:opacity 0.3s;
-}
-#alert-overlay.show{opacity:1;pointer-events:all;}
-.alert-sheet{
-  width:100%;background:#162032;
-  border:1px solid rgba(255,255,255,0.1);
-  border-top-left-radius:32px;border-top-right-radius:32px;
-  padding:16px 24px calc(32px + var(--safe-bottom));
-  transform:translateY(100%);transition:transform 0.38s cubic-bezier(0.4,0,0.2,1);
-  box-shadow:0 -20px 60px rgba(0,0,0,0.5);
-}
-#alert-overlay.show .alert-sheet{transform:translateY(0);}
-.sheet-handle{width:40px;height:4px;background:rgba(255,255,255,0.18);border-radius:2px;margin:0 auto 24px;}
-.alert-ico-wrap{width:66px;height:66px;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:34px;margin-bottom:14px;}
-.alert-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;margin-bottom:8px;}
-.alert-msg{font-size:14px;color:var(--muted);line-height:1.65;margin-bottom:22px;}
-.alert-btns{display:flex;gap:10px;}
-.alert-dismiss{
-  flex:1;height:50px;background:rgba(255,255,255,0.05);border:1px solid var(--border);
-  border-radius:14px;display:flex;align-items:center;justify-content:center;
-  font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;
-}
-.alert-action{
-  flex:2;height:50px;border-radius:14px;display:flex;align-items:center;
-  justify-content:center;gap:6px;font-size:14px;font-weight:600;cursor:pointer;
-  transition:transform 0.15s;
-}
-.alert-action:active{transform:scale(0.97);}
-.aa-warn{background:rgba(255,193,7,0.18);border:1px solid rgba(255,193,7,0.4);color:#FFC107;}
-.aa-danger{background:rgba(255,59,48,0.18);border:1px solid rgba(255,59,48,0.4);color:#FF6B6B;}
-.aa-success{background:rgba(0,230,118,0.18);border:1px solid rgba(0,230,118,0.4);color:var(--accent);}
+.auth-switch{text-align:center;font-size:13px;color:var(--muted2)}
+.auth-switch a{color:var(--red);text-decoration:none;font-weight:600;cursor:pointer}
+.auth-switch a:hover{text-decoration:underline}
 
-/* ══════════════════════════════════
-   SCREEN: STORY SHARE
-══════════════════════════════════ */
-#story{background:#060D1A;}
-.story-bg{
-  position:absolute;inset:0;
-  background:radial-gradient(ellipse 260px 300px at 30% 42%,rgba(30,136,229,0.2) 0%,transparent 70%),
-             radial-gradient(ellipse 200px 200px at 72% 60%,rgba(0,230,118,0.15) 0%,transparent 70%);
-}
-.story-body{
-  position:relative;z-index:2;flex:1;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  padding:0 20px;gap:0;
-}
-.story-label-top{
-  width:100%;font-family:'Syne',sans-serif;font-size:22px;font-weight:800;
-  margin-bottom:4px;
-}
-.story-label-sub{width:100%;font-size:14px;color:var(--muted);margin-bottom:16px;}
-.story-card{
-  width:100%;background:#0D2038;border-radius:28px;
-  border:1px solid rgba(30,136,229,0.3);
-  position:relative;overflow:hidden;
-  box-shadow:0 0 50px rgba(30,136,229,0.18);
-  aspect-ratio:9/12;
-}
-.story-map-grid{
-  position:absolute;inset:0;
-  background-image:linear-gradient(rgba(30,136,229,0.1) 1px,transparent 1px),
-                   linear-gradient(90deg,rgba(30,136,229,0.1) 1px,transparent 1px);
-  background-size:24px 24px;
-}
-.story-svg{position:absolute;inset:0;width:100%;height:100%;}
-.story-overlay-inner{position:absolute;inset:0;padding:20px;display:flex;flex-direction:column;justify-content:space-between;}
-.story-brand-row{display:flex;justify-content:space-between;align-items:center;}
-.story-brand{font-family:'Syne',sans-serif;font-size:15px;font-weight:800;display:flex;align-items:center;gap:6px;}
-.story-bdot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);}
-.story-date-lbl{font-size:11px;color:var(--muted);}
-.story-stats-card{
-  background:rgba(15,23,42,0.88);backdrop-filter:blur(20px);
-  border:1px solid var(--border);border-radius:20px;padding:18px;
-}
-.story-ride-name{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;margin-bottom:12px;}
-.story-stats-row{display:flex;justify-content:space-between;}
-.ss-item{text-align:center;}
-.ss-val{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;color:var(--accent);}
-.ss-lbl{font-size:10px;color:var(--muted);margin-top:2px;}
-.story-share-row{display:flex;gap:10px;width:100%;margin-top:16px;}
-.ssb{
-  flex:1;height:52px;border-radius:14px;display:flex;align-items:center;
-  justify-content:center;gap:7px;font-size:14px;font-weight:600;cursor:pointer;
-  transition:transform 0.15s;
-}
-.ssb:active{transform:scale(0.97);}
-.ssb-ig{background:linear-gradient(135deg,rgba(131,58,180,0.28),rgba(252,176,69,0.18));border:1px solid rgba(252,176,69,0.38);color:#F9C74F;}
-.ssb-save{background:rgba(30,136,229,0.15);border:1px solid rgba(30,136,229,0.38);color:#42A5F5;}
+/* Forgot link */
+.forgot-link{text-align:right;margin-top:-8px}
+.forgot-link a{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted2);letter-spacing:.5px;cursor:pointer;text-decoration:none}
+.forgot-link a:hover{color:var(--red)}
 
-/* ══════════════════════════════════
-   ANIMATIONS & HELPERS
-══════════════════════════════════ */
-.fade-in{animation:fadeIn 0.4s ease forwards;}
-@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+/* ═══ PROFILE AVATAR in header ═══ */
+.user-avatar{width:34px;height:34px;border-radius:50%;background:var(--red);
+  display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;
+  cursor:pointer;border:2px solid rgba(230,57,70,.4);transition:transform .15s,box-shadow .15s;flex-shrink:0}
+.user-avatar:hover{transform:scale(1.08);box-shadow:0 0 14px var(--red-glow)}
 
-/* Live timer animation */
-#live-timer-display{animation:timerGlow 2s ease-in-out infinite;}
-@keyframes timerGlow{0%,100%{text-shadow:0 0 12px var(--glow-green)}50%{text-shadow:0 0 28px rgba(0,230,118,0.7)}}
+/* ═══ HOME ═══ */
+#home{justify-content:flex-start;background:var(--bg)}
+.home-glow{position:absolute;top:-160px;left:50%;transform:translateX(-50%);
+  width:640px;height:640px;border-radius:50%;
+  background:radial-gradient(ellipse,rgba(230,57,70,.08) 0%,transparent 68%);
+  animation:gpulse 5s ease-in-out infinite;pointer-events:none}
+.home-top{position:relative;z-index:1;width:100%;padding:52px 24px 20px;display:flex;align-items:center;justify-content:space-between}
+.home-brand{display:flex;flex-direction:column}
+.home-brand-title{font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:3px;color:#fff;line-height:1}
+.home-brand-title span{color:var(--red)}
+.home-welcome{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted2);letter-spacing:1.5px;margin-top:3px}
+.home-inner{position:relative;z-index:1;width:100%;max-width:460px;padding:0 24px 24px;display:flex;flex-direction:column;gap:13px;overflow-y:auto;flex:1}
+.home-inner::-webkit-scrollbar{width:3px}
+.home-inner::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
 
+/* Stats strip */
+.stats-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:2px}
+.stat-box{background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:14px 12px;text-align:center;animation:sup .35s cubic-bezier(.4,0,.2,1) both}
+.stat-box:nth-child(1){animation-delay:.06s}.stat-box:nth-child(2){animation-delay:.12s}.stat-box:nth-child(3){animation-delay:.18s}
+.stat-val{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:1px;color:var(--text);line-height:1}
+.stat-val.red{color:var(--red)}
+.stat-key{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:4px}
+
+/* Home btns */
+.home-btns{display:flex;flex-direction:column;gap:12px}
+.btn{position:relative;width:100%;padding:17px 22px;border:none;border-radius:8px;cursor:pointer;
+  display:flex;align-items:center;gap:14px;font-family:'DM Sans',sans-serif;
+  font-size:15px;font-weight:600;transition:transform .15s,box-shadow .15s;overflow:hidden}
+.btn::after{content:'';position:absolute;inset:0;background:rgba(255,255,255,0);transition:background .2s}
+.btn:hover::after{background:rgba(255,255,255,.06)}
+.btn:active{transform:scale(.98)}
+.bi{font-size:18px;flex-shrink:0}.bl{flex:1;text-align:left}.ba{font-size:16px;opacity:.4;transition:transform .2s,opacity .2s}
+.btn:hover .ba{transform:translateX(5px);opacity:1}
+.btn-solo{background:var(--red);color:#fff;box-shadow:0 0 32px var(--red-glow)}
+.btn-solo:hover{box-shadow:0 0 50px rgba(230,57,70,.55)}
+.btn-group{background:var(--s2);color:#fff;border:1px solid var(--border2)}
+.btn-friends{background:var(--navy);color:#fff;border:1px solid rgba(69,123,157,.3)}
+.btn-profile{background:var(--s1);color:#fff;border:1px solid var(--border2)}
+.home-status-bar{display:flex;align-items:center;justify-content:center;gap:8px;
+  font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:1.5px;padding:4px 0}
+.sdot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:blk 2s ease-in-out infinite}
+@keyframes blk{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* ═══ PROFILE SCREEN ═══ */
+#profile{background:var(--bg);justify-content:flex-start}
+.profile-hero{width:100%;padding:52px 24px 24px;display:flex;flex-direction:column;align-items:center;
+  border-bottom:1px solid var(--border);background:linear-gradient(180deg,rgba(230,57,70,.06) 0%,transparent 100%)}
+.profile-avatar-big{width:80px;height:80px;border-radius:50%;background:var(--red);
+  display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;color:#fff;
+  border:3px solid rgba(230,57,70,.4);box-shadow:0 0 24px var(--red-glow);margin-bottom:14px;position:relative}
+.profile-avatar-edit{position:absolute;bottom:2px;right:2px;width:22px;height:22px;border-radius:50%;
+  background:var(--s2);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;
+  font-size:11px;cursor:pointer}
+.profile-name{font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:2px;color:#fff;margin-bottom:2px}
+.profile-email{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted2);letter-spacing:.5px;margin-bottom:16px}
+.profile-badges{display:flex;gap:8px}
+.badge{padding:4px 12px;border-radius:20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase}
+.badge-rider{background:var(--red-dim);border:1px solid rgba(230,57,70,.3);color:var(--red)}
+.badge-verified{background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.3);color:var(--green)}
+
+/* ═══ SHARED ═══ */
+.page-header{width:100%;padding:50px 22px 18px;display:flex;align-items:center;gap:13px;border-bottom:1px solid var(--border);flex-shrink:0}
+.back-btn{background:var(--s2);border:1px solid var(--border);color:var(--text);width:36px;height:36px;
+  border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:15px;transition:background .2s,transform .15s;flex-shrink:0}
+.back-btn:hover{background:var(--s3);transform:scale(1.08)}
+.ptb{flex:1}.psub{font-family:'DM Mono',monospace;font-size:10px;color:var(--red);letter-spacing:3px;text-transform:uppercase;margin-bottom:2px}
+.ptitle{font-family:'Bebas Neue',sans-serif;font-size:25px;letter-spacing:2px;color:#fff;line-height:1}
+.scroll-body{flex:1;width:100%;max-width:500px;overflow-y:auto;padding:18px 22px 90px;display:flex;flex-direction:column;gap:13px}
+.scroll-body::-webkit-scrollbar{width:3px}
+.scroll-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.card{background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:17px;animation:sup .35s cubic-bezier(.4,0,.2,1) both}
+.card:nth-child(1){animation-delay:.04s}.card:nth-child(2){animation-delay:.1s}.card:nth-child(3){animation-delay:.16s}.card:nth-child(4){animation-delay:.22s}
+@keyframes sup{from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:translateY(0)}}
+.clabel{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2.5px;text-transform:uppercase;color:var(--muted);margin-bottom:13px}
+.ride-input{width:100%;background:var(--s2);border:1px solid var(--border);border-radius:6px;
+  padding:11px 13px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:border-color .2s}
+.ride-input:focus{border-color:rgba(230,57,70,.5)}
+.ride-input::placeholder{color:var(--muted)}
+
+/* Profile settings rows */
+.pref-row{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--border)}
+.pref-row:last-child{border-bottom:none}
+.pref-label{font-size:14px;font-weight:500}
+.pref-sub{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-top:2px;letter-spacing:.5px}
+.toggle{width:42px;height:24px;border-radius:12px;background:var(--s3);border:1px solid var(--border2);
+  position:relative;cursor:pointer;transition:background .25s}
+.toggle.on{background:var(--green)}
+.toggle-knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;
+  background:#fff;transition:transform .25s;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.toggle.on .toggle-knob{transform:translateX(18px)}
+.danger-btn{background:rgba(230,57,70,.1);border:1px solid rgba(230,57,70,.3);color:var(--red);
+  padding:11px 18px;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;
+  transition:background .15s;display:flex;align-items:center;gap:8px;width:100%;justify-content:center}
+.danger-btn:hover{background:rgba(230,57,70,.18)}
+
+/* ═══ FRIENDS ═══ */
+#friends{background:var(--bg);justify-content:flex-start}
+.add-row{display:flex;gap:9px}
+.add-btn{background:var(--red);border:none;border-radius:6px;padding:0 17px;color:#fff;
+  font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:transform .15s,box-shadow .15s;white-space:nowrap}
+.add-btn:hover{box-shadow:0 0 18px var(--red-glow)}
+.add-btn:active{transform:scale(.97)}
+.slabel{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2.5px;text-transform:uppercase;color:var(--muted)}
+.fc{background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:13px 15px;
+  display:flex;align-items:center;gap:12px;animation:sup .35s cubic-bezier(.4,0,.2,1) both}
+.fa{width:40px;height:40px;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;
+  font-size:17px;border:2px solid rgba(69,123,157,.4);flex-shrink:0;position:relative}
+.fa.online::after{content:'';position:absolute;bottom:1px;right:1px;width:9px;height:9px;
+  border-radius:50%;background:var(--green);border:2px solid var(--s1)}
+.fi{flex:1}.fn{font-size:14px;font-weight:600;margin-bottom:2px}
+.fm{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted)}
+.fact{display:flex;gap:7px}
+.ibt{background:var(--s2);border:1px solid var(--border);border-radius:6px;width:33px;height:33px;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;
+  transition:background .15s,transform .15s}
+.ibt:hover{background:var(--s3);transform:scale(1.1)}
+.ibt.danger:hover{background:rgba(230,57,70,.15);border-color:rgba(230,57,70,.3)}
+.empty-msg{text-align:center;padding:36px 20px;color:var(--muted);font-size:13px;line-height:1.7}
+
+/* ═══ SETUP ═══ */
+#setup{background:var(--bg);justify-content:flex-start}
+.rpt{display:flex;align-items:center;gap:12px;padding:9px 0}
+.rpt:not(:last-child){border-bottom:1px dashed var(--border)}
+.rdot{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.rdot.s{background:rgba(46,204,113,.15);border:1px solid rgba(46,204,113,.3)}
+.rdot.e{background:var(--red-dim);border:1px solid rgba(230,57,70,.3)}
+.rcon{width:30px;display:flex;justify-content:center;flex-shrink:0}
+.rcon-line{width:2px;height:24px;background:linear-gradient(var(--green),var(--red));border-radius:1px;opacity:.4}
+.rfield{flex:1;position:relative}
+.rinput{width:100%;background:var(--s2);border:1px solid var(--border);border-radius:6px;
+  padding:10px 12px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:border-color .2s}
+.rinput:focus{border-color:rgba(46,204,113,.45)}
+.rinput.ei:focus{border-color:rgba(230,57,70,.45)}
+.rinput::placeholder{color:var(--muted)}
+.slist{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--s2);
+  border:1px solid var(--border2);border-radius:6px;z-index:200;overflow:hidden;display:none}
+.slist.open{display:block}
+.sitem{padding:9px 13px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border);
+  transition:background .15s;display:flex;align-items:center;gap:10px}
+.sitem:last-child{border-bottom:none}
+.sitem:hover{background:var(--s3)}
+.route-sum{display:flex;gap:9px;margin-top:13px}
+.rstat{flex:1;background:var(--s2);border-radius:6px;padding:10px 12px;text-align:center}
+.rsv{font-family:'Bebas Neue',sans-serif;font-size:21px;letter-spacing:1px;line-height:1}
+.rsk{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:3px}
+.rstat.hi .rsv{color:var(--red)}
+.invite-list{display:flex;flex-direction:column;gap:9px}
+.inv-row{display:flex;align-items:center;gap:11px;padding:10px 13px;background:var(--s2);
+  border-radius:6px;border:1px solid var(--border);cursor:pointer;transition:border-color .2s,background .15s;user-select:none}
+.inv-row:hover{background:var(--s3)}
+.inv-row.sel{border-color:rgba(46,204,113,.4);background:rgba(46,204,113,.06)}
+.inv-av{width:32px;height:32px;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.inv-nm{font-size:13px;font-weight:500;flex:1}
+.inv-ck{width:20px;height:20px;border-radius:50%;border:2px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:11px;transition:background .2s,border-color .2s;color:transparent}
+.inv-row.sel .inv-ck{background:var(--green);border-color:var(--green);color:#000}
+.no-f{font-size:13px;color:var(--muted);text-align:center;padding:15px;background:var(--s2);border-radius:6px;border:1px dashed var(--border)}
+.start-btn,.notify-btn{width:100%;padding:16px;background:var(--red);color:#fff;border:none;border-radius:8px;
+  font-family:'DM Sans',sans-serif;font-size:15px;font-weight:700;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  box-shadow:0 0 28px var(--red-glow);transition:transform .15s,box-shadow .15s;position:relative;overflow:hidden}
+.start-btn:hover,.notify-btn:hover{box-shadow:0 0 44px rgba(230,57,70,.55)}
+.start-btn:active,.notify-btn:active{transform:scale(.98)}
+.rpl{position:absolute;border-radius:50%;background:rgba(255,255,255,.22);animation:rp .5s ease-out forwards;pointer-events:none}
+@keyframes rp{from{width:0;height:0;opacity:1;transform:translate(-50%,-50%)}to{width:220px;height:220px;opacity:0;transform:translate(-50%,-50%)}}
+
+/* ═══ RIDE SCREEN ═══ */
+#ride{background:var(--bg);justify-content:flex-start}
+.ride-header{width:100%;padding:50px 22px 16px;display:flex;align-items:center;gap:13px;border-bottom:1px solid var(--border);flex-shrink:0}
+.rtb{flex:1}
+.rml{font-family:'DM Mono',monospace;font-size:10px;color:var(--red);letter-spacing:3px;text-transform:uppercase;margin-bottom:2px}
+.rt{font-family:'Bebas Neue',sans-serif;font-size:25px;letter-spacing:2px;color:#fff;line-height:1}
+.live-badge{display:flex;align-items:center;gap:6px;background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.3);
+  color:var(--green);border-radius:20px;padding:5px 11px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase}
+.ldot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blk 1.5s ease-in-out infinite}
+.ride-tabs{width:100%;display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.rtab{flex:1;padding:10px 0;background:none;border:none;color:var(--muted);
+  font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;
+  transition:color .2s;border-bottom:2px solid transparent;position:relative;top:1px}
+.rtab.active{color:var(--red);border-bottom-color:var(--red)}
+.map-panel{flex:1;width:100%;position:relative;display:none;flex-direction:column}
+.map-panel.active{display:flex}
+#rideMap{flex:1;width:100%;background:#0a0a0c}
+.map-overlay{position:absolute;top:12px;left:12px;z-index:500;display:flex;flex-direction:column;gap:7px}
+.map-chip{background:rgba(6,6,8,.88);backdrop-filter:blur(8px);border:1px solid var(--border2);
+  border-radius:20px;padding:6px 12px;display:flex;align-items:center;gap:7px;
+  font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1px;color:var(--text)}
+.map-chip-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.recenter-btn{position:absolute;bottom:16px;right:12px;z-index:500;
+  background:rgba(6,6,8,.92);border:1px solid var(--border2);color:var(--text);
+  width:40px;height:40px;border-radius:50%;cursor:pointer;font-size:18px;
+  display:flex;align-items:center;justify-content:center;transition:background .2s,transform .15s}
+.recenter-btn:hover{background:var(--s3);transform:scale(1.1)}
+.map-riders-bar{background:rgba(6,6,8,.9);backdrop-filter:blur(8px);border-top:1px solid var(--border);
+  padding:10px 14px;display:flex;gap:10px;overflow-x:auto;flex-shrink:0}
+.map-riders-bar::-webkit-scrollbar{display:none}
+.mrider{display:flex;flex-direction:column;align-items:center;gap:4px;flex-shrink:0;cursor:pointer;transition:transform .15s}
+.mrider:hover{transform:scale(1.08)}
+.mrider-av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:15px;border:2px solid var(--border2);position:relative}
+.mrider-av.me{border-color:var(--red);box-shadow:0 0 10px var(--red-glow)}
+.mrider-av.active{border-color:var(--green)}.mrider-av.idle{border-color:var(--amber)}
+.mrider-ping{position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;border:2px solid var(--bg)}
+.mrider-ping.active{background:var(--green)}.mrider-ping.idle{background:var(--amber)}
+.mrider-name{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted2);letter-spacing:.5px;text-align:center;max-width:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.info-panel{flex:1;width:100%;overflow-y:auto;padding:16px 22px 90px;display:flex;flex-direction:column;gap:13px;display:none}
+.info-panel.active{display:flex}
+.info-panel::-webkit-scrollbar{width:3px}
+.info-panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.rp-card{background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:17px}
+.rp-eps{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:9px;margin-bottom:13px}
+.ep{background:var(--s2);border-radius:6px;padding:9px 11px;overflow:hidden}
+.epty{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;margin-bottom:3px}
+.epty.from{color:var(--green)}.epty.to{color:var(--red)}
+.epnm{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rparrow{font-size:17px;color:var(--muted)}
+.prog-wrap{background:var(--s2);border-radius:4px;height:4px;overflow:hidden;margin-bottom:7px}
+.prog-bar{height:100%;background:linear-gradient(90deg,var(--green),var(--amber),var(--red));border-radius:4px;width:0%;transition:width 2s ease}
+.prog-stats{display:flex;justify-content:space-between;font-family:'DM Mono',monospace;font-size:10px;color:var(--muted)}
+.loc-card{border-left:3px solid var(--red)}
+.cg{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:11px}
+.cb{background:var(--s2);border-radius:6px;padding:10px 12px}
+.ck{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:1.5px;margin-bottom:4px;text-transform:uppercase}
+.cv{font-family:'DM Mono',monospace;font-size:14px;color:var(--text);font-weight:500}
+.cv.loading{color:var(--muted);font-size:11px;animation:shim 1.5s ease-in-out infinite}
+@keyframes shim{0%,100%{opacity:.3}50%{opacity:1}}
+.spd-row{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;
+  background:var(--red-dim);border-radius:6px;border:1px solid rgba(230,57,70,.18)}
+.spd-label{font-family:'DM Mono',monospace;font-size:11px;color:var(--red);letter-spacing:1px}
+.spd-val{font-family:'Bebas Neue',sans-serif;font-size:22px;color:var(--red);letter-spacing:1px}
+.ib-wrap{background:var(--s2);border-radius:4px;height:4px;overflow:hidden;margin-bottom:8px}
+.ib{height:100%;background:linear-gradient(90deg,var(--green),var(--amber),var(--red));border-radius:4px;width:0%;transition:width 1s linear}
+.it{display:flex;justify-content:space-between;font-family:'DM Mono',monospace;font-size:10px;color:var(--muted)}
+.alert-banner{background:rgba(230,57,70,.1);border:1px solid rgba(230,57,70,.4);border-radius:8px;
+  padding:12px 15px;display:none;align-items:center;gap:11px}
+.alert-banner.show{display:flex;animation:shk .4s cubic-bezier(.36,.07,.19,.97)}
+@keyframes shk{0%,100%{transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+.alert-text{font-size:13px;color:#f8a;line-height:1.5}
+.riders-list{display:flex;flex-direction:column;gap:8px}
+.rider-row{display:flex;align-items:center;gap:10px;padding:9px 11px;background:var(--s2);border-radius:6px;border:1px solid var(--border)}
+.rav{width:30px;height:30px;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.rnm{font-size:13px;font-weight:500;flex:1}
+.rst{font-family:'DM Mono',monospace;font-size:10px}
+.rst.active{color:var(--green)}.rst.inactive{color:var(--amber)}
+
+/* ═══ MODAL ═══ */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);backdrop-filter:blur(7px);
+  z-index:1000;display:flex;align-items:center;justify-content:center;padding:22px;
+  opacity:0;pointer-events:none;transition:opacity .3s}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--s1);border:1px solid var(--border2);border-radius:12px;width:100%;max-width:340px;padding:24px;
+  transform:scale(.93);transition:transform .3s cubic-bezier(.4,0,.2,1)}
+.modal-overlay.open .modal{transform:scale(1)}
+.modal-title{font-family:'Bebas Neue',sans-serif;font-size:23px;letter-spacing:2px;margin-bottom:6px}
+.modal-sub{font-size:13px;color:var(--muted);margin-bottom:18px;line-height:1.5}
+.modal-actions{display:flex;gap:9px}
+.mbtn{flex:1;padding:12px;border:none;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:transform .15s}
+.mbtn:active{transform:scale(.97)}
+.mbtn.primary{background:var(--red);color:#fff}
+.mbtn.secondary{background:var(--s2);color:var(--text);border:1px solid var(--border)}
+
+/* ═══ TOAST ═══ */
+.toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(80px);
+  background:var(--green);color:#000;font-family:'DM Mono',monospace;font-size:11px;font-weight:500;
+  letter-spacing:1.5px;padding:10px 22px;border-radius:40px;
+  box-shadow:0 8px 26px rgba(46,204,113,.4);transition:transform .35s cubic-bezier(.4,0,.2,1),opacity .35s;
+  opacity:0;z-index:9997;white-space:nowrap}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+.toast.err{background:var(--red);color:#fff;box-shadow:0 8px 26px var(--red-glow)}
+
+/* ═══ LEAFLET ═══ */
+.leaflet-tile{filter:brightness(.65) saturate(.45) hue-rotate(180deg) invert(1)}
+.leaflet-container{background:#0a0a0c}
+.leaflet-control-zoom{border:1px solid var(--border2) !important;background:rgba(6,6,8,.92) !important}
+.leaflet-control-zoom a{background:rgba(6,6,8,.92) !important;color:var(--text) !important;border-color:var(--border) !important}
+.leaflet-control-zoom a:hover{background:var(--s2) !important}
+.leaflet-control-attribution{background:rgba(6,6,8,.7) !important;color:var(--muted) !important;font-size:9px !important}
+.leaflet-control-attribution a{color:var(--muted2) !important}
+.leaflet-popup-content-wrapper{background:rgba(14,14,18,.96) !important;border:1px solid var(--border2) !important;border-radius:8px !important;box-shadow:0 8px 24px rgba(0,0,0,.6) !important}
+.leaflet-popup-tip{background:rgba(14,14,18,.96) !important}
+.leaflet-popup-content{color:var(--text) !important;font-family:'DM Sans',sans-serif !important;font-size:13px !important;margin:10px 14px !important}
+.popup-name{font-weight:600;margin-bottom:3px}
+.popup-coords{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted2)}
+.popup-status{font-family:'DM Mono',monospace;font-size:10px;margin-top:5px}
+.popup-status.active{color:var(--green)}.popup-status.idle{color:var(--amber)}
 </style>
 </head>
 <body>
-<div id="app">
 
-<!-- ══════ SPLASH ══════ -->
-<div class="screen active" id="splash">
-  <div class="splash-bg"></div>
-  <div class="splash-grid"></div>
-  <div class="splash-body">
-    <div class="splash-icon">🏍️</div>
-    <div class="splash-name">RideSync</div>
-    <div class="splash-tag">Ride Together · Stay Safe</div>
-    <div class="splash-loader">
-      <div class="ld"></div><div class="ld"></div><div class="ld"></div>
+<!-- ══════════ LOGIN ══════════ -->
+<div id="login" class="screen active">
+  <div class="auth-glow"></div>
+  <div class="auth-grid"></div>
+  <div class="auth-inner">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">🏍</div>
+      <div class="auth-logo-text">Ride<span>Link</span></div>
+      <div class="auth-tagline">Stay connected on every ride</div>
     </div>
-  </div>
-</div>
+    <div class="auth-card">
+      <div class="auth-card-title">Welcome Back</div>
+      <div class="auth-card-sub">Sign in to continue your journey</div>
 
-<!-- ══════ ONBOARDING 1 ══════ -->
-<div class="screen" id="ob1">
-  <div class="status-bar">
-    <span class="status-time">9:41</span>
-    <span class="status-icons">●●● 📶 🔋</span>
-  </div>
-  <span class="ob-skip" onclick="goTo('login')">Skip</span>
-  <div class="ob-visual">
-    <div class="ob-ring" style="width:280px;height:280px;border-color:rgba(30,136,229,0.18);"></div>
-    <div class="ob-ring" style="width:200px;height:200px;border-color:rgba(30,136,229,0.28);"></div>
-    <div class="ob-emoji">🗺️</div>
-  </div>
-  <div class="ob-bottom">
-    <div class="ob-dots">
-      <div class="ob-dot active"></div><div class="ob-dot"></div><div class="ob-dot"></div>
-    </div>
-    <div class="ob-h">Plan Your <span style="color:var(--accent)">Perfect Route</span></div>
-    <div class="ob-p">Set waypoints, choose your trail, and share the plan with your whole squad before every adventure.</div>
-    <button class="btn btn-primary" onclick="goTo('ob2')">Next →</button>
-  </div>
-</div>
-
-<!-- ══════ ONBOARDING 2 ══════ -->
-<div class="screen" id="ob2">
-  <div class="status-bar">
-    <span class="status-time">9:41</span>
-    <span class="status-icons">●●● 📶 🔋</span>
-  </div>
-  <span class="ob-skip" onclick="goTo('login')">Skip</span>
-  <div class="ob-visual">
-    <div class="ob-ring" style="width:280px;height:280px;border-color:rgba(66,165,245,0.18);"></div>
-    <div class="ob-ring" style="width:200px;height:200px;border-color:rgba(66,165,245,0.28);"></div>
-    <div class="ob-emoji" style="filter:drop-shadow(0 0 30px rgba(66,165,245,0.5))">👥</div>
-  </div>
-  <div class="ob-bottom">
-    <div class="ob-dots">
-      <div class="ob-dot"></div><div class="ob-dot active"></div><div class="ob-dot"></div>
-    </div>
-    <div class="ob-h">Ride <span style="color:#42A5F5">Together</span> in Real-Time</div>
-    <div class="ob-p">See every rider's live position, speed, and status on your shared map as it happens.</div>
-    <button class="btn btn-primary" onclick="goTo('ob3')">Next →</button>
-  </div>
-</div>
-
-<!-- ══════ ONBOARDING 3 ══════ -->
-<div class="screen" id="ob3">
-  <div class="status-bar">
-    <span class="status-time">9:41</span>
-    <span class="status-icons">●●● 📶 🔋</span>
-  </div>
-  <div class="ob-visual">
-    <div class="ob-ring" style="width:280px;height:280px;border-color:rgba(0,230,118,0.18);"></div>
-    <div class="ob-ring" style="width:200px;height:200px;border-color:rgba(0,230,118,0.28);"></div>
-    <div class="ob-emoji" style="filter:drop-shadow(0 0 30px rgba(0,230,118,0.5))">🛡️</div>
-  </div>
-  <div class="ob-bottom">
-    <div class="ob-dots">
-      <div class="ob-dot"></div><div class="ob-dot"></div><div class="ob-dot active"></div>
-    </div>
-    <div class="ob-h">Instant <span style="color:var(--accent)">SOS</span> Protection</div>
-    <div class="ob-p">One tap sends your live location to all squad members and emergency contacts immediately.</div>
-    <button class="btn btn-accent" onclick="goTo('login')">Get Started →</button>
-  </div>
-</div>
-
-<!-- ══════ LOGIN ══════ -->
-<div class="screen" id="login">
-  <div class="status-bar" style="background:var(--bg);">
-    <span class="status-time">9:41</span>
-    <span class="status-icons">●●● 📶 🔋</span>
-  </div>
-  <div class="scrollable" style="flex:1;padding:16px 24px calc(24px + env(safe-area-inset-bottom,0px));">
-    <div class="login-hero">👋</div>
-    <div class="login-h">Welcome back</div>
-    <div class="login-sub">Sign in to your account</div>
-    <div class="inp-wrap">
-      <div class="inp-label">Email</div>
-      <input class="inp" type="email" placeholder="you@ridesync.app" value="alex@ridesync.app">
-    </div>
-    <div class="inp-wrap">
-      <div class="inp-label">Password</div>
-      <input class="inp" type="password" placeholder="••••••••" value="password">
-    </div>
-    <div class="forgot">Forgot password?</div>
-    <button class="btn btn-primary" onclick="goTo('home')" style="margin-bottom:20px">Sign In</button>
-    <div class="or-div"><div class="or-line"></div><div class="or-txt">or continue with</div><div class="or-line"></div></div>
-    <div class="social-btn" onclick="goTo('home')">🍎 &nbsp;Continue with Apple</div>
-    <div class="social-btn" onclick="goTo('home')">🔵 &nbsp;Continue with Google</div>
-    <div class="reg-txt">Don't have an account? <span onclick="goTo('home')">Sign up</span></div>
-  </div>
-</div>
-
-<!-- ══════ HOME ══════ -->
-<div class="screen" id="home">
-  <div class="status-bar"><span class="status-time">9:41</span><span class="status-icons">●●● 📶 🔋</span></div>
-  <div class="scrollable" style="flex:1;">
-    <div class="home-header">
-      <div>
-        <div class="home-greet">Good morning,</div>
-        <div class="home-name">Alex Rider 👋</div>
+      <div class="field-group">
+        <div class="field">
+          <label>Email</label>
+          <div class="field-wrap">
+            <span class="field-icon">✉️</span>
+            <input type="email" id="loginEmail" placeholder="you@example.com" onkeydown="if(event.key==='Enter')doLogin()"/>
+          </div>
+          <span class="field-err" id="loginEmailErr">Enter a valid email address</span>
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <div class="field-wrap">
+            <span class="field-icon">🔒</span>
+            <input type="password" id="loginPass" placeholder="Your password" onkeydown="if(event.key==='Enter')doLogin()"/>
+            <button class="pw-toggle" onclick="togglePw('loginPass',this)">👁</button>
+          </div>
+          <span class="field-err" id="loginPassErr">Password required</span>
+        </div>
+        <div class="forgot-link"><a onclick="go('forgot')">Forgot password?</a></div>
       </div>
-      <div class="avatar-circle" onclick="goTo('profile')">🧑</div>
+
+      <button class="auth-btn" id="loginBtn" onclick="doLogin(this)">
+        <div class="spin" id="loginSpin"></div>
+        <span id="loginBtnTxt">Sign In →</span>
+      </button>
+
+      <div class="auth-divider"><span>OR CONTINUE WITH</span></div>
+      <div class="social-btns">
+        <button class="social-btn" onclick="socialLogin('Google')">🔴 Google</button>
+        <button class="social-btn" onclick="socialLogin('Apple')">🍎 Apple</button>
+      </div>
+
+      <div class="auth-switch">Don't have an account? <a onclick="go('signup')">Create one</a></div>
     </div>
-    <div class="stats-row">
-      <div class="stat-card blue"><div class="stat-ico">📍</div><div class="stat-val">248</div><div class="stat-lbl">Total KM</div></div>
-      <div class="stat-card green"><div class="stat-ico">🏆</div><div class="stat-val">17</div><div class="stat-lbl">Rides</div></div>
-      <div class="stat-card red"><div class="stat-ico">👥</div><div class="stat-val">6</div><div class="stat-lbl">Squad</div></div>
-    </div>
-    <div class="sec-hd"><div class="sec-title">Active Rides</div><div class="sec-link">See all</div></div>
-    <div class="ride-card" onclick="goTo('live')">
-      <div class="ride-ico">🏔️</div>
-      <div class="ride-info"><div class="ride-name">Mountain Loop</div><div class="ride-meta">5 riders · 3km away</div></div>
-      <div class="badge badge-live">● LIVE</div>
-    </div>
-    <div class="sec-hd" style="margin-top:8px"><div class="sec-title">Upcoming</div><div class="sec-link">View all</div></div>
-    <div class="ride-card" onclick="goTo('create')">
-      <div class="ride-ico">🏙️</div>
-      <div class="ride-info"><div class="ride-name">City Night Ride</div><div class="ride-meta">Tomorrow · 9:00 PM</div></div>
-      <div class="badge badge-soon">Soon</div>
-    </div>
-    <div class="ride-card" onclick="goTo('create')">
-      <div class="ride-ico">🌅</div>
-      <div class="ride-info"><div class="ride-name">Sunrise Highway</div><div class="ride-meta">Sat · 6:30 AM</div></div>
-      <div class="badge badge-soon">Soon</div>
-    </div>
-    <button class="btn btn-primary start-btn" onclick="goTo('create')">🚀 &nbsp;Start New Ride</button>
-    <div style="height:16px"></div>
-  </div>
-  <div class="bottom-nav">
-    <div class="nav-item active" onclick="goTo('home')"><div class="nav-icon">🏠</div><div>Home</div><div class="nav-dot"></div></div>
-    <div class="nav-item" onclick="goTo('create')"><div class="nav-icon">🗺️</div><div>Rides</div><div class="nav-dot"></div></div>
-    <div class="nav-item" onclick="showAlert('squad')"><div class="nav-icon">👥</div><div>Squad</div><div class="nav-dot"></div></div>
-    <div class="nav-item" onclick="goTo('profile')"><div class="nav-icon">👤</div><div>Profile</div><div class="nav-dot"></div></div>
   </div>
 </div>
 
-<!-- ══════ CREATE RIDE ══════ -->
-<div class="screen" id="create">
-  <div class="status-bar"><span class="status-time">9:41</span><span class="status-icons">●●● 📶 🔋</span></div>
-  <div class="topbar">
-    <div class="back-btn" onclick="goBack()">←</div>
-    <div class="topbar-title">Create Ride</div>
-    <div style="width:38px"></div>
-  </div>
-  <div class="scrollable" style="flex:1;padding:0 20px 8px;">
-    <div class="inp-wrap" style="margin-top:4px">
-      <div class="inp-label">Ride Name</div>
-      <input class="inp" type="text" value="Mountain Loop Express" placeholder="Name your ride...">
+<!-- ══════════ SIGNUP ══════════ -->
+<div id="signup" class="screen">
+  <div class="auth-glow"></div>
+  <div class="auth-grid"></div>
+  <div class="auth-inner">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">🏍</div>
+      <div class="auth-logo-text">Ride<span>Link</span></div>
+      <div class="auth-tagline">Join the riding community</div>
     </div>
-    <div class="inp-wrap">
-      <div class="inp-label">Ride Type</div>
-      <div class="type-sel">
-        <div class="type-chip sel" onclick="selectType(this)">🏔️ Offroad</div>
-        <div class="type-chip" onclick="selectType(this)">🏙️ City</div>
-        <div class="type-chip" onclick="selectType(this)">🛣️ Highway</div>
+    <div class="auth-card">
+      <div class="auth-card-title">Create Account</div>
+      <div class="auth-card-sub">Start your connected riding journey</div>
+
+      <div class="field-group">
+        <div class="field">
+          <label>Full Name</label>
+          <div class="field-wrap">
+            <span class="field-icon">👤</span>
+            <input type="text" id="signupName" placeholder="Rahul Singh"/>
+          </div>
+          <span class="field-err" id="signupNameErr">Name is required</span>
+        </div>
+        <div class="field">
+          <label>Email</label>
+          <div class="field-wrap">
+            <span class="field-icon">✉️</span>
+            <input type="email" id="signupEmail" placeholder="you@example.com"/>
+          </div>
+          <span class="field-err" id="signupEmailErr">Enter a valid email address</span>
+        </div>
+        <div class="field">
+          <label>Phone (optional)</label>
+          <div class="field-wrap">
+            <span class="field-icon">📱</span>
+            <input type="tel" id="signupPhone" placeholder="+91 98765 43210"/>
+          </div>
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <div class="field-wrap">
+            <span class="field-icon">🔒</span>
+            <input type="password" id="signupPass" placeholder="Min. 8 characters" oninput="checkStrength(this.value)"/>
+            <button class="pw-toggle" onclick="togglePw('signupPass',this)">👁</button>
+          </div>
+          <div class="pw-strength" id="pwStrength">
+            <div class="pw-strength-bar"><div class="pw-strength-fill" id="pwFill"></div></div>
+            <div class="pw-strength-label" id="pwLabel" style="color:var(--muted)">Too short</div>
+          </div>
+          <span class="field-err" id="signupPassErr">Password must be at least 8 characters</span>
+        </div>
+        <div class="check-row" onclick="toggleCheck('termsCheck')">
+          <div class="custom-check" id="termsCheck"></div>
+          <span class="check-label">I agree to the <a onclick="event.stopPropagation()">Terms of Service</a> and <a onclick="event.stopPropagation()">Privacy Policy</a></span>
+        </div>
+        <span class="field-err" id="termsErr">You must accept the terms</span>
       </div>
-    </div>
-    <div class="inp-wrap">
-      <div class="inp-label">Start Point</div>
-      <div class="inp"><span>📍</span><span style="flex:1">Current Location</span><span style="font-size:12px;color:var(--primary)">GPS</span></div>
-    </div>
-    <div class="inp-wrap">
-      <div class="inp-label">Destination</div>
-      <input class="inp" type="text" placeholder="Search location...">
-    </div>
-    <div class="inp-wrap">
-      <div class="inp-label">Date &amp; Time</div>
-      <input class="inp" type="datetime-local" style="color:var(--text)">
-    </div>
-    <div class="inp-wrap">
-      <div class="inp-label">Invite Riders</div>
-      <div class="invite-scroll">
-        <div class="invite-chip sel" onclick="toggleInvite(this)"><div class="inv-av">🧑</div><div class="inv-name">Raj</div></div>
-        <div class="invite-chip" onclick="toggleInvite(this)"><div class="inv-av">👱</div><div class="inv-name">Priya</div></div>
-        <div class="invite-chip" onclick="toggleInvite(this)"><div class="inv-av">🧔</div><div class="inv-name">Sam</div></div>
-        <div class="invite-chip" onclick="toggleInvite(this)"><div class="inv-av">🧕</div><div class="inv-name">Meena</div></div>
-        <div class="invite-chip" style="border-style:dashed;color:var(--muted)"><span>+</span><div class="inv-name">Add</div></div>
+
+      <button class="auth-btn" id="signupBtn" onclick="doSignup(this)">
+        <div class="spin" id="signupSpin"></div>
+        <span id="signupBtnTxt">Create Account →</span>
+      </button>
+
+      <div class="auth-divider"><span>OR</span></div>
+      <div class="social-btns">
+        <button class="social-btn" onclick="socialLogin('Google')">🔴 Google</button>
+        <button class="social-btn" onclick="socialLogin('Apple')">🍎 Apple</button>
       </div>
+
+      <div class="auth-switch">Already have an account? <a onclick="go('login')">Sign in</a></div>
     </div>
   </div>
-  <button class="btn btn-primary cr-btn" onclick="goTo('live')">🚀 &nbsp;Create &amp; Start Ride</button>
 </div>
 
-<!-- ══════ LIVE RIDE ══════ -->
-<div class="screen" id="live" style="background:#0B1D30;">
-  <!-- Map -->
-  <div class="map-bg"></div>
-  <svg class="map-svg" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <linearGradient id="rg" x1="0%" y1="100%" x2="100%" y2="0%">
-        <stop offset="0%" style="stop-color:#00E676"/>
-        <stop offset="60%" style="stop-color:#1E88E5"/>
-        <stop offset="100%" style="stop-color:#42A5F5"/>
-      </linearGradient>
-      <filter id="gf"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      <filter id="gf2"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    </defs>
-    <!-- Road shadow -->
-    <path d="M 40 820 Q 120 640 200 500 T 310 300 T 360 120" stroke="rgba(255,255,255,0.04)" stroke-width="22" fill="none" stroke-linecap="round"/>
-    <path d="M 40 820 Q 120 640 200 500 T 310 300 T 360 120" stroke="rgba(255,255,255,0.07)" stroke-width="2" fill="none" stroke-linecap="round" stroke-dasharray="8 5"/>
-    <!-- Full route -->
-    <path d="M 40 820 Q 120 640 200 500 T 310 300 T 360 120" stroke="rgba(30,136,229,0.5)" stroke-width="4" fill="none" stroke-linecap="round"/>
-    <!-- Traveled -->
-    <path d="M 40 820 Q 120 640 200 500 T 270 360" stroke="url(#rg)" stroke-width="5" fill="none" stroke-linecap="round" filter="url(#gf)"/>
-    <!-- Side road -->
-    <path d="M 100 500 L 340 470" stroke="rgba(255,255,255,0.03)" stroke-width="16" fill="none"/>
-    <path d="M 100 500 L 340 470" stroke="rgba(255,255,255,0.05)" stroke-width="1.5" fill="none" stroke-dasharray="6 5"/>
-    <!-- Start -->
-    <circle cx="40" cy="820" r="9" fill="#00E676" filter="url(#gf2)"/>
-    <circle cx="40" cy="820" r="5" fill="#00E676"/>
-    <!-- End -->
-    <circle cx="360" cy="120" r="14" fill="rgba(30,136,229,0.2)"/>
-    <circle cx="360" cy="120" r="8" fill="#1E88E5"/>
-  </svg>
-
-  <!-- Rider pins -->
-  <div class="rider-pin" style="top:43%;left:57%">
-    <div class="pin-av leader">👑</div>
-    <div class="pin-label">You (Leader)</div>
+<!-- ══════════ FORGOT PASSWORD ══════════ -->
+<div id="forgot" class="screen">
+  <div class="auth-glow"></div>
+  <div class="auth-grid"></div>
+  <div class="auth-inner">
+    <div class="auth-logo">
+      <div class="auth-logo-icon" style="font-size:36px;margin-bottom:8px">🔑</div>
+      <div class="auth-logo-text" style="font-size:44px">Reset</div>
+      <div class="auth-tagline">We'll send you a reset link</div>
+    </div>
+    <div class="auth-card">
+      <div class="auth-card-title">Forgot Password?</div>
+      <div class="auth-card-sub">Enter your email and we'll send a recovery link</div>
+      <div class="field-group">
+        <div class="field">
+          <label>Email Address</label>
+          <div class="field-wrap">
+            <span class="field-icon">✉️</span>
+            <input type="email" id="forgotEmail" placeholder="you@example.com" onkeydown="if(event.key==='Enter')doForgot()"/>
+          </div>
+          <span class="field-err" id="forgotEmailErr">Enter a valid email</span>
+        </div>
+      </div>
+      <button class="auth-btn" id="forgotBtn" onclick="doForgot(this)">
+        <div class="spin" id="forgotSpin"></div>
+        <span id="forgotBtnTxt">Send Reset Link →</span>
+      </button>
+      <div class="auth-switch"><a onclick="go('login')">← Back to Sign In</a></div>
+    </div>
   </div>
-  <div class="rider-pin" style="top:52%;left:28%">
-    <div class="pin-av">🏍</div>
-    <div class="pin-label">Raj</div>
-  </div>
-  <div class="rider-pin" style="top:47%;left:75%">
-    <div class="pin-av">🏍</div>
-    <div class="pin-label">Sam</div>
-  </div>
+</div>
 
-  <!-- Compass -->
-  <div class="map-compass">🧭</div>
+<!-- ══════════ HOME ══════════ -->
+<div id="home" class="screen">
+  <div class="home-glow"></div>
+  <div class="home-top">
+    <div class="home-brand">
+      <div class="home-brand-title">Ride<span>Link</span></div>
+      <div class="home-welcome" id="welcomeMsg">WELCOME BACK, RIDER</div>
+    </div>
+    <div class="user-avatar" id="homeAvatar" onclick="goProfile()">R</div>
+  </div>
+  <div class="home-inner">
+    <div class="stats-strip">
+      <div class="stat-box"><div class="stat-val red" id="statRides">0</div><div class="stat-key">Rides</div></div>
+      <div class="stat-box"><div class="stat-val" id="statKm">0</div><div class="stat-key">km Total</div></div>
+      <div class="stat-box"><div class="stat-val" id="statFriends">0</div><div class="stat-key">Friends</div></div>
+    </div>
+    <div class="home-btns">
+      <button class="btn btn-solo" onclick="openSetup('solo')">
+        <span class="bi">🧍</span><span class="bl">Solo Ride</span><span class="ba">→</span>
+      </button>
+      <button class="btn btn-group" onclick="openSetup('group')">
+        <span class="bi">👥</span><span class="bl">Group Ride</span><span class="ba">→</span>
+      </button>
+      <button class="btn btn-friends" onclick="goFriends()">
+        <span class="bi">➕</span><span class="bl">Manage Friends</span><span class="ba">→</span>
+      </button>
+      <button class="btn btn-profile" onclick="goProfile()">
+        <span class="bi">⚙️</span><span class="bl">Profile & Settings</span><span class="ba">→</span>
+      </button>
+    </div>
+    <div class="home-status-bar"><div class="sdot"></div>GPS READY · LIVE MAP ENABLED</div>
+  </div>
+</div>
 
-  <!-- Top bar -->
-  <div class="live-topbar">
-    <div>
-      <div style="display:flex;align-items:center;gap:8px">
-        <div class="back-btn" onclick="goBack()" style="background:rgba(15,23,42,0.7)">←</div>
+<!-- ══════════ PROFILE ══════════ -->
+<div id="profile" class="screen">
+  <div class="page-header">
+    <button class="back-btn" onclick="goHome()">←</button>
+    <div class="ptb"><div class="psub">Account</div><div class="ptitle">My Profile</div></div>
+  </div>
+  <div class="scroll-body">
+    <!-- Hero -->
+    <div style="background:linear-gradient(135deg,rgba(230,57,70,.08),rgba(29,53,87,.12));border:1px solid var(--border2);border-radius:10px;padding:24px;display:flex;flex-direction:column;align-items:center;gap:12px">
+      <div style="width:72px;height:72px;border-radius:50%;background:var(--red);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:#fff;border:3px solid rgba(230,57,70,.35);box-shadow:0 0 22px var(--red-glow)" id="profileAvatarBig">R</div>
+      <div style="text-align:center">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:2px" id="profileNameBig">Rider</div>
+        <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted2);margin-top:2px" id="profileEmailBig">—</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <span class="badge badge-rider">🏍 Rider</span>
+        <span class="badge badge-verified">✓ Verified</span>
+      </div>
+    </div>
+
+    <!-- Edit profile -->
+    <div class="card">
+      <div class="clabel">✏️ Edit Profile</div>
+      <div style="display:flex;flex-direction:column;gap:11px">
         <div>
-          <div class="live-ride-name">Mountain Loop</div>
-          <div class="live-rider-count">5 riders active</div>
+          <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;margin-bottom:5px">DISPLAY NAME</div>
+          <input class="ride-input" id="editName" placeholder="Your name"/>
         </div>
+        <div>
+          <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;margin-bottom:5px">EMAIL</div>
+          <input class="ride-input" id="editEmail" placeholder="your@email.com" type="email"/>
+        </div>
+        <div>
+          <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;margin-bottom:5px">PHONE</div>
+          <input class="ride-input" id="editPhone" placeholder="+91 98765 43210" type="tel"/>
+        </div>
+        <button class="start-btn" style="margin-top:4px" onclick="saveProfile(this)">💾 Save Changes</button>
       </div>
     </div>
-    <div style="text-align:right">
-      <div class="live-timer" id="live-timer-display">01:24:36</div>
-      <div class="live-badge" style="margin-left:auto;width:fit-content"><div class="live-dot"></div>LIVE</div>
+
+    <!-- Change password -->
+    <div class="card">
+      <div class="clabel">🔒 Change Password</div>
+      <div style="display:flex;flex-direction:column;gap:11px">
+        <input class="ride-input" id="currPass" placeholder="Current password" type="password"/>
+        <input class="ride-input" id="newPass" placeholder="New password (min 8 chars)" type="password"/>
+        <input class="ride-input" id="confPass" placeholder="Confirm new password" type="password"/>
+        <button class="start-btn" style="margin-top:4px;background:var(--navy);box-shadow:0 0 18px rgba(29,53,87,.4)" onclick="changePass(this)">🔑 Update Password</button>
+      </div>
     </div>
-  </div>
 
-  <!-- Riders strip -->
-  <div class="riders-strip" style="top:130px;">
-    <div class="rider-chip-sm"><div class="chip-av" style="background:linear-gradient(135deg,#00E676,#00BFA5)">👑</div>You</div>
-    <div class="rider-chip-sm"><div class="chip-av">R</div>Raj · 1.2km back</div>
-    <div class="rider-chip-sm"><div class="chip-av" style="background:linear-gradient(135deg,#9C27B0,#BA68C8)">S</div>Sam · 800m</div>
-    <div class="rider-chip-sm"><div class="chip-av" style="background:linear-gradient(135deg,#F57C00,#FFB74D)">P</div>Priya · on route</div>
-  </div>
-
-  <!-- Floating buttons -->
-  <div class="float-btns">
-    <div class="float-btn" title="Recenter">🎯</div>
-    <div class="float-btn" title="Voice">🎙️</div>
-    <div class="float-btn sos-float" onclick="goTo('sos')" title="SOS">🆘</div>
-  </div>
-
-  <!-- Bottom panel -->
-  <div class="live-bottom">
-    <div class="panel-stats">
-      <div class="ps"><div class="ps-val blue">24.8</div><div class="ps-lbl">km</div></div>
-      <div class="ps"><div class="ps-val green">67</div><div class="ps-lbl">km/h</div></div>
-      <div class="ps"><div class="ps-val yellow">4/5</div><div class="ps-lbl">Online</div></div>
+    <!-- Preferences -->
+    <div class="card">
+      <div class="clabel">⚙️ Preferences</div>
+      <div class="pref-row">
+        <div><div class="pref-label">Family Notifications</div><div class="pref-sub">Alert contacts when idle 5+ min</div></div>
+        <div class="toggle on" onclick="this.classList.toggle('on')"><div class="toggle-knob"></div></div>
+      </div>
+      <div class="pref-row">
+        <div><div class="pref-label">Live Location Share</div><div class="pref-sub">Share real-time GPS with group</div></div>
+        <div class="toggle on" onclick="this.classList.toggle('on')"><div class="toggle-knob"></div></div>
+      </div>
+      <div class="pref-row">
+        <div><div class="pref-label">Ride Sounds</div><div class="pref-sub">Audio alerts and notifications</div></div>
+        <div class="toggle" onclick="this.classList.toggle('on')"><div class="toggle-knob"></div></div>
+      </div>
+      <div class="pref-row" style="border:none">
+        <div><div class="pref-label">Dark Map Theme</div><div class="pref-sub">Always use dark tile style</div></div>
+        <div class="toggle on" onclick="this.classList.toggle('on')"><div class="toggle-knob"></div></div>
+      </div>
     </div>
-    <div class="panel-btns">
-      <div class="pb" onclick="showAlert('warning')">⚠️ Alert</div>
-      <div class="pb" onclick="showAlert('offroute')">📍 Waypoint</div>
-      <div class="pb end" onclick="goTo('summary')">🛑 End Ride</div>
+
+    <!-- Danger zone -->
+    <div class="card" style="border-color:rgba(230,57,70,.2)">
+      <div class="clabel" style="color:var(--red)">⚠️ Danger Zone</div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <button class="danger-btn" onclick="doLogout()">🚪 Sign Out</button>
+        <button class="danger-btn" onclick="toast('Account deletion — contact support',true)">🗑 Delete Account</button>
+      </div>
     </div>
   </div>
 </div>
 
-<!-- ══════ SOS ══════ -->
-<div class="screen" id="sos">
-  <div class="sos-bg"></div>
-  <div class="sos-rings">
-    <div class="sos-ring"></div><div class="sos-ring"></div><div class="sos-ring"></div>
+<!-- ══════════ FRIENDS ══════════ -->
+<div id="friends" class="screen">
+  <div class="page-header">
+    <button class="back-btn" onclick="goHome()">←</button>
+    <div class="ptb"><div class="psub">Contacts</div><div class="ptitle">My Friends</div></div>
+    <div class="user-avatar" id="friendsAvatar" style="width:30px;height:30px;font-size:12px" onclick="goProfile()">R</div>
   </div>
-  <div class="status-bar" style="position:relative;z-index:10;"><span class="status-time">9:41</span><span class="status-icons">●●● 📶 🔋</span></div>
-  <div class="sos-topbar">
-    <div class="back-btn" onclick="goBack()" style="background:rgba(255,255,255,0.07)">←</div>
-    <div class="sos-mode-lbl">EMERGENCY MODE</div>
-    <div style="width:38px"></div>
-  </div>
-  <div class="sos-body">
-    <div class="sos-btn-main" onclick="showAlert('sos-sent')">
-      🆘
-      <div class="sos-btn-lbl">SOS</div>
+  <div class="scroll-body">
+    <div class="card">
+      <div class="clabel">➕ Add New Friend</div>
+      <div class="add-row">
+        <input class="ride-input" id="friendInp" placeholder="Friend's name…" maxlength="28"
+               style="flex:1" onkeydown="if(event.key==='Enter')addFriend()"/>
+        <button class="add-btn" onclick="addFriend()">Add</button>
+      </div>
     </div>
-    <div class="sos-title">Send Emergency Alert</div>
-    <div class="sos-desc">Your live GPS location will be instantly shared with all squad members and your emergency contacts.</div>
-    <div class="sos-acts">
-      <div class="sos-act sos-call">📞 Call 112</div>
-      <div class="sos-act sos-share" onclick="showAlert('sos-sent')">📡 Share Location</div>
-    </div>
+    <div class="slabel">YOUR FRIENDS</div>
+    <div id="friendsList"></div>
   </div>
 </div>
 
-<!-- ══════ RIDE SUMMARY ══════ -->
-<div class="screen" id="summary">
-  <div class="status-bar"><span class="status-time">9:41</span><span class="status-icons">●●● 📶 🔋</span></div>
-  <div class="scrollable" style="flex:1;">
-    <div class="sum-hero">
-      <div class="sum-trophy">🏆</div>
-      <div class="sum-title">Ride Complete!</div>
-      <div class="sum-date">Mountain Loop · Today, 4:15 PM</div>
-    </div>
-    <div class="sum-big">
-      <div class="big-stat"><div class="big-val">48.6</div><div class="big-unit">km</div><div class="big-lbl">Distance</div></div>
-      <div style="width:1px;background:var(--border)"></div>
-      <div class="big-stat"><div class="big-val">2:14</div><div class="big-unit">hrs</div><div class="big-lbl">Duration</div></div>
-    </div>
-    <div class="sum-grid">
-      <div class="sum-sc"><div class="sum-si">⚡</div><div class="sum-sv" style="color:#42A5F5">72 km/h</div><div class="sum-sl">Top Speed</div></div>
-      <div class="sum-sc"><div class="sum-si">📊</div><div class="sum-sv" style="color:#FFC107">48 km/h</div><div class="sum-sl">Avg Speed</div></div>
-      <div class="sum-sc"><div class="sum-si">⛰️</div><div class="sum-sv" style="color:var(--accent)">+420m</div><div class="sum-sl">Elevation</div></div>
-      <div class="sum-sc"><div class="sum-si">👥</div><div class="sum-sv" style="color:#CE93D8">5/5</div><div class="sum-sl">All Arrived</div></div>
-    </div>
-    <div class="riders-sec">
-      <div class="sec-title" style="margin-bottom:12px">Riders</div>
-      <div class="rider-row"><div class="rr-av">👑</div><div class="rr-name">Alex (You)</div><div class="rr-dist" style="color:var(--accent)">48.6 km</div></div>
-      <div class="rider-row"><div class="rr-av">🧑</div><div class="rr-name">Raj</div><div class="rr-dist">47.2 km</div></div>
-      <div class="rider-row"><div class="rr-av">👱</div><div class="rr-name">Priya</div><div class="rr-dist">48.1 km</div></div>
-      <div class="rider-row"><div class="rr-av">🧔</div><div class="rr-name">Sam</div><div class="rr-dist">46.8 km</div></div>
-      <div class="rider-row"><div class="rr-av">🧕</div><div class="rr-name">Meena</div><div class="rr-dist">47.9 km</div></div>
-    </div>
-    <button class="btn btn-accent share-story-btn" onclick="goTo('story')">🔗 &nbsp;Share Ride Story</button>
+<!-- ══════════ SETUP ══════════ -->
+<div id="setup" class="screen">
+  <div class="page-header">
+    <button class="back-btn" onclick="goHome()">←</button>
+    <div class="ptb"><div class="psub" id="setupML">SOLO MODE</div><div class="ptitle">Plan Your Ride</div></div>
   </div>
-  <div class="bottom-nav">
-    <div class="nav-item" onclick="goTo('home')"><div class="nav-icon">🏠</div><div>Home</div><div class="nav-dot"></div></div>
-    <div class="nav-item active"><div class="nav-icon">🗺️</div><div>Rides</div><div class="nav-dot"></div></div>
-    <div class="nav-item" onclick="showAlert('squad')"><div class="nav-icon">👥</div><div>Squad</div><div class="nav-dot"></div></div>
-    <div class="nav-item" onclick="goTo('profile')"><div class="nav-icon">👤</div><div>Profile</div><div class="nav-dot"></div></div>
-  </div>
-</div>
-
-<!-- ══════ STORY SHARE ══════ -->
-<div class="screen" id="story">
-  <div class="story-bg"></div>
-  <div class="status-bar" style="position:relative;z-index:2;"><span class="status-time">9:41</span><span class="status-icons">●●● 📶 🔋</span></div>
-  <div class="topbar" style="position:relative;z-index:2;">
-    <div class="back-btn" onclick="goBack()">←</div>
-    <div class="topbar-title">Ride Story 🎬</div>
-    <div style="width:38px"></div>
-  </div>
-  <div class="story-body">
-    <div class="story-card">
-      <div class="story-map-grid"></div>
-      <svg class="story-svg" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="srg" x1="0%" y1="100%" x2="100%" y2="0%">
-            <stop offset="0%" style="stop-color:#00E676"/>
-            <stop offset="100%" style="stop-color:#1E88E5"/>
-          </linearGradient>
-          <filter id="sgf"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-        </defs>
-        <path d="M 50 95% Q 25% 75% 35% 55% T 55% 35% T 80% 12%" stroke="url(#srg)" stroke-width="5" fill="none" stroke-linecap="round" filter="url(#sgf)" vector-effect="non-scaling-stroke"/>
-        <path d="M 50 420 Q 90 340 120 270 T 185 175 T 260 90 T 320 30" stroke="url(#srg)" stroke-width="5" fill="none" stroke-linecap="round" filter="url(#sgf)"/>
-        <circle cx="50" cy="420" r="9" fill="#00E676"/>
-        <circle cx="320" cy="30" r="9" fill="#1E88E5"/>
-        <circle cx="320" cy="30" r="18" fill="rgba(30,136,229,0.2)"/>
-      </svg>
-      <div class="story-overlay-inner">
-        <div class="story-brand-row">
-          <div class="story-brand"><div class="story-bdot"></div>RideSync</div>
-          <div class="story-date-lbl">Feb 26, 2026</div>
+  <div class="scroll-body">
+    <div class="card">
+      <div class="clabel">🗺 Set Route</div>
+      <div>
+        <div class="rpt">
+          <div class="rdot s">🟢</div>
+          <div class="rfield">
+            <input class="rinput" id="fromInp" placeholder="Starting point…" autocomplete="off"
+                   oninput="suggest('from',this.value)" onfocus="suggest('from',this.value)" onblur="closeSugg('from',320)"/>
+            <div class="slist" id="fromList"></div>
+          </div>
         </div>
-        <div class="story-stats-card">
-          <div class="story-ride-name">Mountain Loop Express 🏔️</div>
-          <div class="story-stats-row">
-            <div class="ss-item"><div class="ss-val">48.6</div><div class="ss-lbl">km</div></div>
-            <div class="ss-item"><div class="ss-val">2:14</div><div class="ss-lbl">hrs</div></div>
-            <div class="ss-item"><div class="ss-val">72</div><div class="ss-lbl">top km/h</div></div>
-            <div class="ss-item"><div class="ss-val">5</div><div class="ss-lbl">riders</div></div>
+        <div class="rpt" style="padding:2px 0">
+          <div class="rcon"><div class="rcon-line"></div></div><div style="flex:1"></div>
+        </div>
+        <div class="rpt">
+          <div class="rdot e">🔴</div>
+          <div class="rfield">
+            <input class="rinput ei" id="toInp" placeholder="Destination…" autocomplete="off"
+                   oninput="suggest('to',this.value)" onfocus="suggest('to',this.value)" onblur="closeSugg('to',320)"/>
+            <div class="slist" id="toList"></div>
           </div>
         </div>
       </div>
+      <div class="route-sum" id="routeSum" style="display:none">
+        <div class="rstat"><div class="rsv" id="distV">—</div><div class="rsk">Distance</div></div>
+        <div class="rstat"><div class="rsv" id="etaV">—</div><div class="rsk">Est. Time</div></div>
+        <div class="rstat hi"><div class="rsv" id="stopsV">—</div><div class="rsk">Waypoints</div></div>
+      </div>
     </div>
-    <div class="story-share-row">
-      <div class="ssb ssb-ig" onclick="showAlert('shared')">📱 Instagram</div>
-      <div class="ssb ssb-save" onclick="showAlert('saved')">💾 Save</div>
+    <div class="card" id="inviteCard" style="display:none">
+      <div class="clabel">👥 Invite Friends</div>
+      <div class="invite-list" id="inviteList"></div>
+    </div>
+    <div style="padding:0">
+      <button class="start-btn" onclick="beginRide(this)"><span>🏍</span> Start Ride</button>
     </div>
   </div>
 </div>
 
-<!-- ══════ PROFILE ══════ -->
-<div class="screen" id="profile">
-  <div class="status-bar"><span class="status-time">9:41</span><span class="status-icons">●●● 📶 🔋</span></div>
-  <div class="scrollable" style="flex:1;">
-    <div class="prof-hero">
-      <div class="prof-av-wrap">
-        <div class="prof-av">🧑</div>
-        <div class="prof-status-dot"></div>
-      </div>
-      <div class="prof-name">Alex Rider</div>
-      <div class="prof-un">@alexrides · Ludhiana, PB 🇮🇳</div>
-      <div class="prof-stats">
-        <div class="ps-item"><div class="ps-val2">248</div><div class="ps-lbl2">Total KM</div></div>
-        <div class="ps-item"><div class="ps-val2">17</div><div class="ps-lbl2">Rides</div></div>
-        <div class="ps-item"><div class="ps-val2">6</div><div class="ps-lbl2">Friends</div></div>
-      </div>
-    </div>
-    <div class="prof-menu">
-      <div class="menu-item" onclick="showAlert('rides')">
-        <div class="menu-ico mi-blue">🏍️</div><div class="menu-txt">My Rides</div><div class="menu-arr">›</div>
-      </div>
-      <div class="menu-item" onclick="showAlert('squad')">
-        <div class="menu-ico mi-green">👥</div><div class="menu-txt">My Squad</div><div class="menu-arr">›</div>
-      </div>
-      <div class="menu-item" onclick="showAlert('achievements')">
-        <div class="menu-ico mi-yellow">⭐</div><div class="menu-txt">Achievements</div><div class="menu-arr">›</div>
-      </div>
-      <div class="menu-item" onclick="showAlert('notif')">
-        <div class="menu-ico mi-blue">🔔</div><div class="menu-txt">Notifications</div><div class="menu-arr">›</div>
-      </div>
-      <div class="menu-item" onclick="goTo('sos')">
-        <div class="menu-ico mi-red">🆘</div><div class="menu-txt">Emergency Contacts</div><div class="menu-arr">›</div>
-      </div>
-      <div class="menu-item" onclick="showAlert('settings')">
-        <div class="menu-ico mi-grey">⚙️</div><div class="menu-txt">Settings</div><div class="menu-arr">›</div>
-      </div>
-      <div class="menu-item" onclick="goTo('ob1')" style="margin-top:8px">
-        <div class="menu-ico mi-grey">🚪</div><div class="menu-txt" style="color:var(--muted)">Sign Out</div><div class="menu-arr">›</div>
-      </div>
-    </div>
+<!-- ══════════ RIDE ══════════ -->
+<div id="ride" class="screen">
+  <div class="ride-header">
+    <button class="back-btn" onclick="promptEnd()">←</button>
+    <div class="rtb"><div class="rml" id="rideML">SOLO MODE</div><div class="rt" id="rideT">Solo Ride</div></div>
+    <div class="live-badge"><div class="ldot"></div>LIVE</div>
   </div>
-  <div class="bottom-nav">
-    <div class="nav-item" onclick="goTo('home')"><div class="nav-icon">🏠</div><div>Home</div><div class="nav-dot"></div></div>
-    <div class="nav-item" onclick="goTo('create')"><div class="nav-icon">🗺️</div><div>Rides</div><div class="nav-dot"></div></div>
-    <div class="nav-item" onclick="showAlert('squad')"><div class="nav-icon">👥</div><div>Squad</div><div class="nav-dot"></div></div>
-    <div class="nav-item active"><div class="nav-icon">👤</div><div>Profile</div><div class="nav-dot"></div></div>
+  <div class="ride-tabs">
+    <button class="rtab active" id="tabMap" onclick="switchTab('map')">🗺 Live Map</button>
+    <button class="rtab" id="tabInfo" onclick="switchTab('info')">📊 Ride Info</button>
+  </div>
+  <div class="map-panel active" id="mapPanel">
+    <div id="rideMap"></div>
+    <div class="map-overlay">
+      <div class="map-chip"><div class="map-chip-dot" style="background:var(--red);box-shadow:0 0 6px var(--red)"></div>YOU</div>
+      <div class="map-chip" id="riderChipWrap" style="display:none">
+        <div class="map-chip-dot" style="background:var(--green)"></div>
+        <span id="riderChipCount">0 Riders</span>
+      </div>
+    </div>
+    <button class="recenter-btn" onclick="recenterMap()">⊙</button>
+    <div class="map-riders-bar" id="mapRidersBar" style="display:none"></div>
+  </div>
+  <div class="info-panel" id="infoPanel">
+    <div class="alert-banner" id="alertBanner">
+      <span style="font-size:20px;flex-shrink:0">⚠️</span>
+      <span class="alert-text" id="alertText">You've been stationary for 5+ minutes.</span>
+    </div>
+    <div class="rp-card" id="rpCard" style="display:none">
+      <div class="clabel">🗺 Route Progress</div>
+      <div class="rp-eps">
+        <div class="ep"><div class="epty from">FROM</div><div class="epnm" id="rpFrom">—</div></div>
+        <div class="rparrow">→</div>
+        <div class="ep"><div class="epty to">TO</div><div class="epnm" id="rpTo">—</div></div>
+      </div>
+      <div class="prog-wrap"><div class="prog-bar" id="progBar"></div></div>
+      <div class="prog-stats"><span id="progPct">0% complete</span><span id="progEta">ETA: —</span></div>
+    </div>
+    <div class="card loc-card">
+      <div class="clabel">📍 Current Location</div>
+      <div class="cg">
+        <div class="cb"><div class="ck">LATITUDE</div><div class="cv loading" id="latV">Acquiring…</div></div>
+        <div class="cb"><div class="ck">LONGITUDE</div><div class="cv loading" id="lonV">Acquiring…</div></div>
+      </div>
+      <div class="spd-row"><span class="spd-label">⚡ SPEED</span><span class="spd-val" id="spdV">— km/h</span></div>
+    </div>
+    <div class="card">
+      <div class="clabel">🕐 Inactivity Monitor</div>
+      <div class="ib-wrap"><div class="ib" id="inactB"></div></div>
+      <div class="it"><span id="inactSt">All good</span><span id="inactTm">0:00 idle</span></div>
+    </div>
+    <div class="card" id="ridersCard" style="display:none">
+      <div class="clabel">👥 Active Riders</div>
+      <div class="riders-list" id="ridersList"></div>
+    </div>
+    <button class="notify-btn" onclick="doNotify(this)"><span>💬</span>Notify Family</button>
   </div>
 </div>
 
-<!-- ══════ ALERT OVERLAY ══════ -->
-<div id="alert-overlay" onclick="hideAlert(event)">
-  <div class="alert-sheet" id="alert-sheet">
-    <div class="sheet-handle"></div>
-    <div class="alert-ico-wrap" id="alert-ico-wrap"></div>
-    <div class="alert-title" id="alert-title"></div>
-    <div class="alert-msg" id="alert-msg"></div>
-    <div class="alert-btns" id="alert-btns"></div>
+<!-- END MODAL -->
+<div class="modal-overlay" id="endModal">
+  <div class="modal">
+    <div class="modal-title">End Ride?</div>
+    <div class="modal-sub">Your ride will end and tracking will stop.</div>
+    <div class="modal-actions">
+      <button class="mbtn secondary" onclick="closeModal('endModal')">Keep Riding</button>
+      <button class="mbtn primary" onclick="confirmEnd()">End Ride</button>
+    </div>
   </div>
 </div>
+
+<!-- LOGOUT CONFIRM MODAL -->
+<div class="modal-overlay" id="logoutModal">
+  <div class="modal">
+    <div class="modal-title">Sign Out?</div>
+    <div class="modal-sub">You'll need to sign back in to access your rides and friends.</div>
+    <div class="modal-actions">
+      <button class="mbtn secondary" onclick="closeModal('logoutModal')">Stay</button>
+      <button class="mbtn primary" onclick="confirmLogout()">Sign Out</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
 
 <script>
-// ── NAVIGATION ──
-let history = ['splash'];
-let currentScreen = 'splash';
+/* ════════════════════════════════
+   AUTH STATE
+════════════════════════════════ */
+let AUTH = JSON.parse(localStorage.getItem('rl_auth') || 'null');
+// Registered users store (simulate a DB in localStorage)
+let USERS = JSON.parse(localStorage.getItem('rl_users') || '[]');
 
-function goTo(id) {
-  const prev = document.getElementById(currentScreen);
-  const next = document.getElementById(id);
-  if (!next || id === currentScreen) return;
-  prev.classList.remove('active');
-  prev.classList.add('prev');
-  next.classList.add('active');
-  history.push(id);
-  currentScreen = id;
-  // cleanup prev after transition
-  setTimeout(() => prev.classList.remove('prev'), 400);
-  // start timer if live
-  if (id === 'live') startTimer();
-}
+function saveAuth() { localStorage.setItem('rl_auth', JSON.stringify(AUTH)); }
+function saveUsers() { localStorage.setItem('rl_users', JSON.stringify(USERS)); }
 
-function goBack() {
-  if (history.length <= 1) return;
-  history.pop();
-  const prevId = history[history.length - 1];
-  const curr = document.getElementById(currentScreen);
-  const prev = document.getElementById(prevId);
-  curr.classList.remove('active');
-  prev.classList.remove('prev');
-  prev.classList.add('active');
-  currentScreen = prevId;
-}
-
-// ── ALERT SYSTEM ──
-const alerts = {
-  warning: {
-    ico: '⚠️', icoClass: 'warning', icoStyle: 'background:rgba(255,193,7,0.15);border:1px solid rgba(255,193,7,0.3)',
-    title: 'Rider Off Route',
-    msg: 'Sam has deviated 500m from the planned route. Send the correct path?',
-    btn1: 'Dismiss', btn2: '📍 Send Route', btn2class: 'aa-warn'
-  },
-  offroute: {
-    ico: '📍', icoClass: '', icoStyle: 'background:rgba(30,136,229,0.15);border:1px solid rgba(30,136,229,0.3)',
-    title: 'Add Waypoint',
-    msg: 'Drop a waypoint at your current location so your squad knows to stop here.',
-    btn1: 'Cancel', btn2: '✅ Add Waypoint', btn2class: 'aa-success'
-  },
-  'sos-sent': {
-    ico: '📡', icoClass: '', icoStyle: 'background:rgba(255,59,48,0.15);border:1px solid rgba(255,59,48,0.3)',
-    title: 'SOS Alert Sent!',
-    msg: 'Your live location has been shared with 5 squad members and 2 emergency contacts.',
-    btn2: '✅ Got It', btn2class: 'aa-success', single: true
-  },
-  shared: {
-    ico: '🎉', icoClass: '', icoStyle: 'background:rgba(0,230,118,0.12);border:1px solid rgba(0,230,118,0.25)',
-    title: 'Story Shared!',
-    msg: 'Your ride story has been shared to Instagram. Your squad will love it! 🔥',
-    btn2: '✅ Awesome!', btn2class: 'aa-success', single: true
-  },
-  saved: {
-    ico: '💾', icoClass: '', icoStyle: 'background:rgba(30,136,229,0.15);border:1px solid rgba(30,136,229,0.3)',
-    title: 'Saved to Gallery',
-    msg: 'Your ride story card has been saved to your photo library.',
-    btn2: '✅ Done', btn2class: 'aa-success', single: true
-  },
-  squad: {
-    ico: '👥', icoClass: '', icoStyle: 'background:rgba(0,230,118,0.12);border:1px solid rgba(0,230,118,0.25)',
-    title: 'Your Squad (6)',
-    msg: 'Raj · Priya · Sam · Meena · Dev · Kiran — All ready for the next ride!',
-    btn2: '🏍️ Invite More', btn2class: 'aa-success', single: true
-  },
-  rides: {
-    ico: '🗺️', icoClass: '', icoStyle: 'background:rgba(30,136,229,0.15);border:1px solid rgba(30,136,229,0.3)',
-    title: '17 Rides Completed',
-    msg: 'Total distance: 248km across mountains, highways, and city streets.',
-    btn2: '📊 View All', btn2class: 'aa-warn', single: true
-  },
-  achievements: {
-    ico: '⭐', icoClass: '', icoStyle: 'background:rgba(255,193,7,0.15);border:1px solid rgba(255,193,7,0.3)',
-    title: 'Achievements',
-    msg: '🏆 Mountain Conqueror · 🚀 Speed Demon · 🛡️ Safety First — 3 of 12 earned!',
-    btn2: '🎯 See All', btn2class: 'aa-warn', single: true
-  },
-  notif: {
-    ico: '🔔', icoClass: '', icoStyle: 'background:rgba(30,136,229,0.15);border:1px solid rgba(30,136,229,0.3)',
-    title: 'Notifications',
-    msg: 'Raj invited you to "Ghat Road Night Ride" this Saturday at 8pm.',
-    btn2: '✅ Accept', btn2class: 'aa-success', single: true
-  },
-  settings: {
-    ico: '⚙️', icoClass: '', icoStyle: 'background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.2)',
-    title: 'Settings',
-    msg: 'Units, map style, notification preferences and account settings.',
-    btn2: '⚙️ Open Settings', btn2class: 'aa-warn', single: true
-  }
+/* ════════════════════════════════
+   APP STATE
+════════════════════════════════ */
+const S = {
+  rideType: 'solo',
+  get friends() { return AUTH ? (JSON.parse(localStorage.getItem('rl_friends_'+AUTH.id) || '[]')) : []; },
+  saveFriends(f) { if(AUTH) localStorage.setItem('rl_friends_'+AUTH.id, JSON.stringify(f)); },
+  selected: [],
+  fromPlace:'', toPlace:'',
+  routeEtaMin: 60,
+  lat: 30.7 + (Math.random()-.5)*.05,
+  lon: 76.7 + (Math.random()-.5)*.05,
+  isMoving: true,
+  idleSec: 0,
+  progress: 0,
+  fellowRiders: [],
+  get rides() { return parseInt(localStorage.getItem('rl_rides_'+(AUTH&&AUTH.id)||'0')||'0'); },
+  incRides() { if(AUTH) localStorage.setItem('rl_rides_'+AUTH.id, this.rides+1); },
+  get km() { return parseInt(localStorage.getItem('rl_km_'+(AUTH&&AUTH.id)||'0')||'0'); },
+  addKm(k) { if(AUTH) localStorage.setItem('rl_km_'+AUTH.id, this.km+Math.round(k)); },
 };
+const EMOJIS = ['🤖','🦊','🐺','🦁','🐯','🐻','🦅','🐲','🦄','🐬','🦋','🐸'];
+let _ivs = [];
+let _st = {};
 
-function showAlert(type) {
-  const a = alerts[type];
-  if (!a) return;
-  document.getElementById('alert-ico-wrap').innerHTML = a.ico;
-  document.getElementById('alert-ico-wrap').style.cssText = a.icoStyle;
-  document.getElementById('alert-title').textContent = a.title;
-  document.getElementById('alert-msg').textContent = a.msg;
-  const btns = document.getElementById('alert-btns');
-  if (a.single) {
-    btns.innerHTML = `<div class="alert-action ${a.btn2class}" style="flex:1" onclick="hideAlertDirect()">${a.btn2}</div>`;
+/* ════════════════════════════════
+   INIT
+════════════════════════════════ */
+(function init() {
+  if (AUTH) {
+    updateHomeUI();
+    go('home');
   } else {
-    btns.innerHTML = `
-      <div class="alert-dismiss" onclick="hideAlertDirect()">${a.btn1}</div>
-      <div class="alert-action ${a.btn2class}" onclick="hideAlertDirect()">${a.btn2}</div>
-    `;
+    go('login');
   }
-  document.getElementById('alert-overlay').classList.add('show');
+})();
+
+/* ════════════════════════════════
+   SCREENS
+════════════════════════════════ */
+function go(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function goHome() { updateHomeUI(); go('home'); }
+function goFriends() { renderFriendsList(); go('friends'); }
+function goProfile() { populateProfile(); go('profile'); }
+
+/* ════════════════════════════════
+   HELPERS
+════════════════════════════════ */
+let _toastT;
+function toast(msg, err=false) {
+  const t = document.getElementById('toast');
+  t.textContent = (err?'✕  ':'✓  ')+msg;
+  t.className = 'toast'+(err?' err':'')+' show';
+  clearTimeout(_toastT);
+  _toastT = setTimeout(()=>t.classList.remove('show'), 2700);
+}
+function ripple(btn) {
+  const r = document.createElement('div'); r.className='rpl';
+  r.style.cssText='left:50%;top:50%;'; btn.appendChild(r);
+  setTimeout(()=>r.remove(), 600);
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function showErr(id, show=true) {
+  const el = document.getElementById(id);
+  if(show) el.classList.add('show'); else el.classList.remove('show');
+}
+function clearErrs(...ids) { ids.forEach(id=>showErr(id,false)); }
+function setLoading(btnId, spinId, txtId, loading, txt='') {
+  const btn=document.getElementById(btnId);
+  const spin=document.getElementById(spinId);
+  const label=document.getElementById(txtId);
+  btn.disabled=loading;
+  spin.style.display=loading?'block':'none';
+  if(!loading&&txt) label.textContent=txt;
+}
+function togglePw(inputId, btn) {
+  const inp = document.getElementById(inputId);
+  const isText = inp.type==='text';
+  inp.type = isText?'password':'text';
+  btn.textContent = isText?'👁':'🙈';
+}
+function toggleCheck(id) {
+  const el = document.getElementById(id);
+  el.classList.toggle('checked');
+}
+function getInitials(name) {
+  if(!name) return '?';
+  return name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
 }
 
-function hideAlert(e) {
-  if (e.target === document.getElementById('alert-overlay')) hideAlertDirect();
-}
-function hideAlertDirect() {
-  document.getElementById('alert-overlay').classList.remove('show');
-}
-
-// ── LIVE TIMER ──
-let timerSeconds = 5076; // 1:24:36
-let timerInterval;
-function startTimer() {
-  if (timerInterval) return;
-  timerInterval = setInterval(() => {
-    timerSeconds++;
-    const h = Math.floor(timerSeconds / 3600);
-    const m = Math.floor((timerSeconds % 3600) / 60);
-    const s = timerSeconds % 60;
-    const el = document.getElementById('live-timer-display');
-    if (el) el.textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-  }, 1000);
-}
-
-// ── TYPE SELECTOR ──
-function selectType(el) {
-  el.closest('.type-sel').querySelectorAll('.type-chip').forEach(c => c.classList.remove('sel'));
-  el.classList.add('sel');
+/* ════════════════════════════════
+   PASSWORD STRENGTH
+════════════════════════════════ */
+function checkStrength(val) {
+  const el = document.getElementById('pwStrength');
+  const fill = document.getElementById('pwFill');
+  const label = document.getElementById('pwLabel');
+  el.classList.add('show');
+  let score = 0;
+  if(val.length>=8) score++;
+  if(val.length>=12) score++;
+  if(/[A-Z]/.test(val)) score++;
+  if(/[0-9]/.test(val)) score++;
+  if(/[^A-Za-z0-9]/.test(val)) score++;
+  const configs = [
+    {w:'20%',c:'#e63946',t:'Too Weak'},
+    {w:'40%',c:'#f39c12',t:'Weak'},
+    {w:'60%',c:'#f39c12',t:'Fair'},
+    {w:'80%',c:'#2ecc71',t:'Strong'},
+    {w:'100%',c:'#2ecc71',t:'Very Strong'},
+  ];
+  const cfg = configs[Math.min(score,4)];
+  fill.style.width=cfg.w; fill.style.background=cfg.c;
+  label.textContent=cfg.t; label.style.color=cfg.c;
 }
 
-// ── INVITE TOGGLE ──
-function toggleInvite(el) {
-  if (el.querySelector('.inv-name').textContent === 'Add') return;
-  el.classList.toggle('sel');
+/* ════════════════════════════════
+   LOGIN
+════════════════════════════════ */
+function doLogin(btn) {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass  = document.getElementById('loginPass').value;
+  clearErrs('loginEmailErr','loginPassErr');
+  let valid = true;
+  if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showErr('loginEmailErr'); valid=false; document.getElementById('loginEmail').classList.add('err'); }
+  else document.getElementById('loginEmail').classList.remove('err');
+  if(!pass) { showErr('loginPassErr'); valid=false; }
+  if(!valid) return;
+
+  if(btn) ripple(btn);
+  setLoading('loginBtn','loginSpin','loginBtnTxt',true);
+
+  setTimeout(()=>{
+    const user = USERS.find(u=>u.email.toLowerCase()===email.toLowerCase());
+    setLoading('loginBtn','loginSpin','loginBtnTxt',false,'Sign In →');
+
+    if(!user) { showErr('loginEmailErr'); document.getElementById('loginEmailErr').textContent='No account found with this email'; return; }
+    if(user.password!==btoa(pass)) { showErr('loginPassErr'); document.getElementById('loginPassErr').textContent='Incorrect password'; return; }
+
+    AUTH = { id:user.id, name:user.name, email:user.email, phone:user.phone||'' };
+    saveAuth();
+    toast('Welcome back, '+user.name.split(' ')[0]+'! 🏍');
+    updateHomeUI();
+    go('home');
+  }, 1100);
 }
 
-// ── SPLASH AUTO-ADVANCE ──
-setTimeout(() => goTo('ob1'), 2400);
+/* ════════════════════════════════
+   SIGNUP
+════════════════════════════════ */
+function doSignup(btn) {
+  const name  = document.getElementById('signupName').value.trim();
+  const email = document.getElementById('signupEmail').value.trim();
+  const pass  = document.getElementById('signupPass').value;
+  const terms = document.getElementById('termsCheck').classList.contains('checked');
+  clearErrs('signupNameErr','signupEmailErr','signupPassErr','termsErr');
+  let valid = true;
+  if(!name) { showErr('signupNameErr'); valid=false; }
+  if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showErr('signupEmailErr'); valid=false; }
+  if(pass.length<8) { showErr('signupPassErr'); valid=false; }
+  if(!terms) { showErr('termsErr'); document.getElementById('termsErr').textContent='You must accept the terms to continue'; valid=false; }
+  if(!valid) return;
 
-// ── RANDOM SOS ALERT on live screen (demo) ──
-// Uncomment to demo: setTimeout(() => { if(currentScreen==='live') showAlert('warning'); }, 8000);
+  if(btn) ripple(btn);
+  setLoading('signupBtn','signupSpin','signupBtnTxt',true);
+
+  setTimeout(()=>{
+    setLoading('signupBtn','signupSpin','signupBtnTxt',false,'Create Account →');
+    if(USERS.find(u=>u.email.toLowerCase()===email.toLowerCase())) {
+      showErr('signupEmailErr'); document.getElementById('signupEmailErr').textContent='An account with this email already exists'; return;
+    }
+    const newUser = {
+      id: Date.now().toString(),
+      name, email,
+      phone: document.getElementById('signupPhone').value.trim(),
+      password: btoa(pass),
+    };
+    USERS.push(newUser); saveUsers();
+    AUTH = { id:newUser.id, name:newUser.name, email:newUser.email, phone:newUser.phone };
+    saveAuth();
+    toast('Account created! Welcome, '+name.split(' ')[0]+'! 🎉');
+    updateHomeUI();
+    go('home');
+  }, 1300);
+}
+
+/* ════════════════════════════════
+   FORGOT PASSWORD
+════════════════════════════════ */
+function doForgot(btn) {
+  const email = document.getElementById('forgotEmail').value.trim();
+  clearErrs('forgotEmailErr');
+  if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showErr('forgotEmailErr'); return; }
+
+  if(btn) ripple(btn);
+  setLoading('forgotBtn','forgotSpin','forgotBtnTxt',true);
+
+  setTimeout(()=>{
+    setLoading('forgotBtn','forgotSpin','forgotBtnTxt',false,'Send Reset Link →');
+    toast('Reset link sent to '+email);
+    go('login');
+  }, 1200);
+}
+
+/* ════════════════════════════════
+   SOCIAL LOGIN (simulated)
+════════════════════════════════ */
+function socialLogin(provider) {
+  const fakeNames = {Google:'Arjun Sharma', Apple:'Priya Kaur'};
+  const fakeEmails = {Google:'arjun@gmail.com', Apple:'priya@icloud.com'};
+  const name = fakeNames[provider];
+  const email = fakeEmails[provider];
+  let user = USERS.find(u=>u.email===email);
+  if(!user) {
+    user = {id:Date.now().toString(),name,email,phone:'',password:btoa('social'+provider)};
+    USERS.push(user); saveUsers();
+  }
+  AUTH = {id:user.id,name:user.name,email:user.email,phone:user.phone};
+  saveAuth();
+  toast('Signed in with '+provider+' 🎉');
+  updateHomeUI();
+  go('home');
+}
+
+/* ════════════════════════════════
+   LOGOUT
+════════════════════════════════ */
+function doLogout() { document.getElementById('logoutModal').classList.add('open'); }
+function confirmLogout() {
+  closeModal('logoutModal');
+  AUTH = null; saveAuth();
+  // Clear ride fields
+  document.getElementById('loginEmail').value='';
+  document.getElementById('loginPass').value='';
+  go('login');
+  toast('Signed out successfully');
+}
+
+/* ════════════════════════════════
+   HOME UI
+════════════════════════════════ */
+function updateHomeUI() {
+  if(!AUTH) return;
+  const initials = getInitials(AUTH.name);
+  const firstName = AUTH.name.split(' ')[0].toUpperCase();
+  document.getElementById('homeAvatar').textContent = initials;
+  document.getElementById('friendsAvatar').textContent = initials;
+  document.getElementById('welcomeMsg').textContent = 'WELCOME BACK, '+firstName;
+  document.getElementById('statRides').textContent = S.rides;
+  document.getElementById('statKm').textContent = S.km;
+  document.getElementById('statFriends').textContent = S.friends.length;
+}
+
+/* ════════════════════════════════
+   PROFILE
+════════════════════════════════ */
+function populateProfile() {
+  if(!AUTH) return;
+  const initials = getInitials(AUTH.name);
+  document.getElementById('profileAvatarBig').textContent = initials;
+  document.getElementById('profileNameBig').textContent = AUTH.name;
+  document.getElementById('profileEmailBig').textContent = AUTH.email;
+  document.getElementById('editName').value = AUTH.name;
+  document.getElementById('editEmail').value = AUTH.email;
+  document.getElementById('editPhone').value = AUTH.phone||'';
+}
+
+function saveProfile(btn) {
+  ripple(btn);
+  const name  = document.getElementById('editName').value.trim();
+  const email = document.getElementById('editEmail').value.trim();
+  const phone = document.getElementById('editPhone').value.trim();
+  if(!name) { toast('Name cannot be empty',true); return; }
+  if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Invalid email',true); return; }
+  AUTH.name=name; AUTH.email=email; AUTH.phone=phone;
+  // Update USERS array
+  const u = USERS.find(x=>x.id===AUTH.id);
+  if(u){ u.name=name; u.email=email; u.phone=phone; saveUsers(); }
+  saveAuth(); updateHomeUI(); populateProfile();
+  toast('Profile updated ✓');
+}
+
+function changePass(btn) {
+  ripple(btn);
+  const curr = document.getElementById('currPass').value;
+  const nw   = document.getElementById('newPass').value;
+  const conf = document.getElementById('confPass').value;
+  const u = USERS.find(x=>x.id===AUTH.id);
+  if(!u || u.password!==btoa(curr)) { toast('Current password is incorrect',true); return; }
+  if(nw.length<8) { toast('New password must be 8+ characters',true); return; }
+  if(nw!==conf) { toast('Passwords do not match',true); return; }
+  u.password = btoa(nw); saveUsers();
+  document.getElementById('currPass').value='';
+  document.getElementById('newPass').value='';
+  document.getElementById('confPass').value='';
+  toast('Password updated ✓');
+}
+
+/* ════════════════════════════════
+   FRIENDS
+════════════════════════════════ */
+function addFriend() {
+  const inp = document.getElementById('friendInp');
+  const name = inp.value.trim();
+  if(!name) { toast('Enter a name first',true); return; }
+  const friends = S.friends;
+  if(friends.find(f=>f.name.toLowerCase()===name.toLowerCase())) { toast('Already in your list',true); return; }
+  friends.push({id:Date.now(),name,emoji:EMOJIS[Math.floor(Math.random()*EMOJIS.length)],online:Math.random()>.4});
+  S.saveFriends(friends); inp.value=''; renderFriendsList();
+  document.getElementById('statFriends').textContent=S.friends.length;
+  toast(name+' added!');
+}
+function removeFriend(id) {
+  const friends = S.friends.filter(f=>f.id!==id);
+  S.saveFriends(friends); renderFriendsList();
+  document.getElementById('statFriends').textContent=S.friends.length;
+  toast('Friend removed');
+}
+function renderFriendsList() {
+  const el = document.getElementById('friendsList');
+  const friends = S.friends;
+  if(!friends.length) {
+    el.innerHTML=`<div class="empty-msg">No friends yet.<br>Add someone to invite them on rides 🏍</div>`; return;
+  }
+  el.innerHTML=friends.map((f,i)=>`
+    <div class="fc" style="animation-delay:${i*.07}s">
+      <div class="fa${f.online?' online':''}">${f.emoji}</div>
+      <div class="fi"><div class="fn">${f.name}</div><div class="fm">${f.online?'● ONLINE':'○ OFFLINE'}</div></div>
+      <div class="fact">
+        <button class="ibt" onclick="toast('Invite sent to ${f.name}')">📨</button>
+        <button class="ibt danger" onclick="removeFriend(${f.id})">🗑</button>
+      </div>
+    </div>`).join('');
+}
+
+/* ════════════════════════════════
+   ROUTE
+════════════════════════════════ */
+const PLACES = [
+  'Ludhiana Railway Station','Ludhiana Bus Stand','PAU Campus Ludhiana','Ludhiana Clock Tower',
+  'Chandigarh Railway Station','Chandigarh Bus Terminus','Sector 17 Chandigarh','Rose Garden Chandigarh','Rock Garden Chandigarh',
+  'Amritsar Golden Temple','Amritsar Railway Station','Wagah Border Amritsar','Jallianwala Bagh Amritsar',
+  'Jalandhar Railway Station','Jalandhar Bus Stand','Patiala Bus Stand','Baradari Gardens Patiala',
+  'Shimla Mall Road','Shimla Railway Station','Kufri Shimla',
+  'Manali Bus Stand','Solang Valley Manali','Rohtang Pass','Hadimba Temple Manali',
+  'Dharamshala Bus Stand','McLeod Ganj','Triund Trek Dharamshala',
+  'Delhi Connaught Place','India Gate Delhi','Pathankot Railway Station','Gurdaspur Bus Stand',
+];
+function suggest(type, val) {
+  clearTimeout(_st[type]);
+  const el=document.getElementById(type+'List');
+  if(!val||val.length<2){el.classList.remove('open');return;}
+  const res=PLACES.filter(p=>p.toLowerCase().includes(val.toLowerCase())).slice(0,6);
+  if(!res.length){el.classList.remove('open');return;}
+  el.innerHTML=res.map(p=>`<div class="sitem" onmousedown="pickPlace('${type}','${p}')"><span>${type==='from'?'🟢':'🔴'}</span><div>${p}</div></div>`).join('');
+  el.classList.add('open');
+}
+function closeSugg(type, d) { _st[type]=setTimeout(()=>document.getElementById(type+'List').classList.remove('open'),d); }
+function pickPlace(type, place) {
+  document.getElementById(type+'Inp').value=place;
+  document.getElementById(type+'List').classList.remove('open');
+  S[type+'Place']=place; computeRoute();
+}
+function computeRoute() {
+  if(!S.fromPlace||!S.toPlace) return;
+  const dist=Math.round(Math.random()*200+20);
+  const eta=Math.round(dist/45*60);
+  S.routeEtaMin=eta; S._routeDist=dist;
+  const h=Math.floor(eta/60),m=eta%60;
+  document.getElementById('distV').textContent=dist+' km';
+  document.getElementById('etaV').textContent=h>0?`${h}h ${m}m`:`${m}m`;
+  document.getElementById('stopsV').textContent=Math.floor(Math.random()*3)+1;
+  document.getElementById('routeSum').style.display='flex';
+}
+
+/* ════════════════════════════════
+   SETUP
+════════════════════════════════ */
+function openSetup(type) {
+  if(!AUTH){ toast('Please sign in first',true); return; }
+  S.rideType=type; S.selected=[];
+  S.fromPlace=''; S.toPlace='';
+  document.getElementById('fromInp').value='';
+  document.getElementById('toInp').value='';
+  document.getElementById('routeSum').style.display='none';
+  document.getElementById('setupML').textContent=type==='solo'?'SOLO MODE':'GROUP MODE';
+  const ic=document.getElementById('inviteCard');
+  if(type==='group'){ic.style.display='';renderInviteList();}else ic.style.display='none';
+  go('setup');
+}
+function renderInviteList() {
+  const el=document.getElementById('inviteList');
+  const friends=S.friends;
+  if(!friends.length){
+    el.innerHTML=`<div class="no-f">No friends yet. <span style="color:var(--text);cursor:pointer;text-decoration:underline" onclick="goFriends()">Add friends →</span></div>`; return;
+  }
+  el.innerHTML=friends.map(f=>`
+    <div class="inv-row${S.selected.includes(f.id)?' sel':''}" onclick="toggleInvite(${f.id})">
+      <div class="inv-av">${f.emoji}</div>
+      <span class="inv-nm">${f.name}</span>
+      <div class="inv-ck">✓</div>
+    </div>`).join('');
+}
+function toggleInvite(id){
+  const i=S.selected.indexOf(id);
+  i===-1?S.selected.push(id):S.selected.splice(i,1); renderInviteList();
+}
+
+/* ════════════════════════════════
+   MAP
+════════════════════════════════ */
+let map=null,myMarker=null,myCircle=null,fellowMarkers={},routePolyline=null,mapInitialized=false;
+
+function bikeIcon(color='#e63946',pulse=false) {
+  const style=document.createElement('style');
+  if(!document.getElementById('mapPulseStyle')){
+    style.id='mapPulseStyle';style.textContent='@keyframes mapPulse{0%{transform:scale(1);opacity:.3}100%{transform:scale(2.6);opacity:0}}';
+    document.head.appendChild(style);
+  }
+  return L.divIcon({
+    className:'',
+    html:`<div style="position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center">
+      ${pulse?`<div style="position:absolute;inset:0;border-radius:50%;background:${color};opacity:.2;animation:mapPulse 1.8s ease-out infinite"></div>`:''}
+      <div style="width:32px;height:32px;border-radius:50%;background:rgba(6,6,8,.94);border:2.5px solid ${color};display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 12px ${color}55,0 3px 10px rgba(0,0,0,.5)">🏍</div>
+    </div>`,
+    iconSize:[36,36],iconAnchor:[18,18],popupAnchor:[0,-20],
+  });
+}
+function friendIcon(emoji,color='#2ecc71'){
+  return L.divIcon({
+    className:'',
+    html:`<div style="width:32px;height:32px;border-radius:50%;background:rgba(6,6,8,.94);border:2.5px solid ${color};display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 0 10px ${color}44,0 3px 8px rgba(0,0,0,.5)">${emoji}</div>`,
+    iconSize:[32,32],iconAnchor:[16,16],popupAnchor:[0,-18],
+  });
+}
+function initMap(){
+  if(mapInitialized) return; mapInitialized=true;
+  map=L.map('rideMap',{center:[S.lat,S.lon],zoom:15,zoomControl:true});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(map);
+  myMarker=L.marker([S.lat,S.lon],{icon:bikeIcon('#e63946',true)}).addTo(map)
+    .bindPopup(`<div class="popup-name">🏍 ${AUTH?AUTH.name:'You'}</div><div class="popup-coords" id="myPop">${S.lat.toFixed(5)}, ${S.lon.toFixed(5)}</div><div class="popup-status active">● ACTIVE</div>`);
+  myCircle=L.circle([S.lat,S.lon],{radius:30,color:'#e63946',fillColor:'#e63946',fillOpacity:.08,weight:1,opacity:.3}).addTo(map);
+  setTimeout(()=>map.invalidateSize(),100);
+}
+function updateMyMarker(){
+  if(!map||!myMarker)return;
+  myMarker.setLatLng([S.lat,S.lon]); myCircle.setLatLng([S.lat,S.lon]);
+  const el=document.getElementById('myPop'); if(el) el.textContent=`${S.lat.toFixed(5)}, ${S.lon.toFixed(5)}`;
+}
+function updateFellowMarkers(){
+  if(!map)return;
+  S.fellowRiders.forEach(r=>{
+    const color=r.status==='active'?'#2ecc71':'#f39c12';
+    if(!fellowMarkers[r.id]){
+      fellowMarkers[r.id]=L.marker([r.lat,r.lon],{icon:friendIcon(r.emoji,color)}).addTo(map)
+        .bindPopup(`<div class="popup-name">${r.emoji} ${r.name}</div><div class="popup-coords" id="pop-${r.id}">${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}</div><div class="popup-status ${r.status}">${r.status==='active'?'● ACTIVE':'◉ IDLE'}</div>`);
+    } else {
+      fellowMarkers[r.id].setLatLng([r.lat,r.lon]).setIcon(friendIcon(r.emoji,color));
+      const el=document.getElementById('pop-'+r.id); if(el) el.textContent=`${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}`;
+    }
+  });
+}
+function clearFellowMarkers(){Object.values(fellowMarkers).forEach(m=>m.remove());fellowMarkers={};}
+function recenterMap(){if(map)map.flyTo([S.lat,S.lon],15,{duration:1.2});}
+function flyToRider(id){const r=S.fellowRiders.find(f=>f.id===id);if(r&&map)map.flyTo([r.lat,r.lon],16,{duration:1.2});}
+function drawRouteOnMap(){
+  if(!map)return;
+  if(routePolyline){routePolyline.remove();routePolyline=null;}
+  if(!S.toPlace) return;
+  const dLat=S.lat+(Math.random()-.3)*.08,dLon=S.lon+(Math.random()-.3)*.08;
+  routePolyline=L.polyline([[S.lat,S.lon],[S.lat+(dLat-S.lat)*.33,S.lon+(dLon-S.lon)*.33],[S.lat+(dLat-S.lat)*.66,S.lon+(dLon-S.lon)*.66],[dLat,dLon]],{color:'#e63946',weight:3,opacity:.65,dashArray:'8 6'}).addTo(map);
+  L.marker([dLat,dLon],{icon:L.divIcon({className:'',html:`<div style="width:26px;height:26px;border-radius:50%;background:rgba(6,6,8,.94);border:2px solid #e63946;display:flex;align-items:center;justify-content:center;font-size:14px">🏁</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map).bindPopup(`<div class="popup-name">🏁 Destination</div><div class="popup-coords">${S.toPlace}</div>`);
+}
+
+function switchTab(t){
+  document.getElementById('tabMap').classList.toggle('active',t==='map');
+  document.getElementById('tabInfo').classList.toggle('active',t==='info');
+  document.getElementById('mapPanel').classList.toggle('active',t==='map');
+  document.getElementById('infoPanel').classList.toggle('active',t==='info');
+  if(t==='map'&&map) setTimeout(()=>map.invalidateSize(),50);
+}
+
+/* ════════════════════════════════
+   BEGIN RIDE
+════════════════════════════════ */
+function beginRide(btn){
+  ripple(btn);
+  const from=document.getElementById('fromInp').value.trim();
+  const to=document.getElementById('toInp').value.trim();
+  document.getElementById('rideML').textContent=S.rideType==='solo'?'SOLO MODE':'GROUP MODE';
+  document.getElementById('rideT').textContent=S.rideType==='solo'?'Solo Ride':'Group Ride';
+
+  const rpc=document.getElementById('rpCard');
+  if(from&&to){
+    document.getElementById('rpFrom').textContent=from;
+    document.getElementById('rpTo').textContent=to;
+    rpc.style.display=''; S.progress=0;
+    document.getElementById('progBar').style.width='0%';
+    document.getElementById('progPct').textContent='0% complete';
+    const h=Math.floor(S.routeEtaMin/60),m=S.routeEtaMin%60;
+    document.getElementById('progEta').textContent='ETA: '+(h>0?h+'h ':'')+m+'m';
+  } else rpc.style.display='none';
+
+  S.fellowRiders=[];
+  const rc=document.getElementById('ridersCard'),rl=document.getElementById('ridersList');
+  if(S.rideType==='group'){
+    rc.style.display='';
+    S.friends.filter(f=>S.selected.includes(f.id)).forEach(f=>{
+      const st=Math.random()>.3?'active':'inactive';
+      S.fellowRiders.push({id:f.id,name:f.name,emoji:f.emoji,status:st,lat:S.lat+(Math.random()-.5)*.008,lon:S.lon+(Math.random()-.5)*.008});
+    });
+    const allR=[{nm:AUTH?AUTH.name:'You',em:'🧍',st:'active'},...S.fellowRiders.map(r=>({nm:r.name,em:r.emoji,st:r.status}))];
+    rl.innerHTML=allR.map(r=>`<div class="rider-row"><div class="rav">${r.em}</div><span class="rnm">${r.nm}</span><span class="rst ${r.st}">${r.st==='active'?'● ACTIVE':'◉ IDLE'}</span></div>`).join('');
+  } else rc.style.display='none';
+
+  S.idleSec=0; S.isMoving=true; S.progress=0;
+  document.getElementById('alertBanner').classList.remove('show');
+  ['latV','lonV'].forEach(id=>{const e=document.getElementById(id);e.textContent='Acquiring…';e.classList.add('loading');});
+  document.getElementById('spdV').textContent='— km/h';
+  document.getElementById('inactB').style.width='0%';
+  document.getElementById('inactSt').textContent='All good'; document.getElementById('inactSt').style.color='';
+  document.getElementById('inactTm').textContent='0:00 idle';
+
+  const rcw=document.getElementById('riderChipWrap');
+  if(S.rideType==='group'&&S.fellowRiders.length){
+    rcw.style.display='flex'; document.getElementById('riderChipCount').textContent=S.fellowRiders.length+' Rider'+(S.fellowRiders.length>1?'s':'');
+  } else rcw.style.display='none';
+
+  buildRiderStrip();
+  go('ride'); switchTab('map');
+  setTimeout(()=>{
+    initMap(); clearFellowMarkers();
+    if(routePolyline){routePolyline.remove();routePolyline=null;}
+    map.setView([S.lat,S.lon],15); updateMyMarker(); updateFellowMarkers();
+    if(to) drawRouteOnMap(); map.invalidateSize();
+  },120);
+  startTracking();
+}
+
+function buildRiderStrip(){
+  const bar=document.getElementById('mapRidersBar');
+  if(S.rideType!=='group'||!S.fellowRiders.length){bar.style.display='none';return;}
+  bar.style.display='flex';
+  const me=`<div class="mrider" onclick="recenterMap()"><div class="mrider-av me">🏍<div class="mrider-ping active"></div></div><div class="mrider-name">${AUTH?AUTH.name.split(' ')[0]:'You'}</div></div>`;
+  const others=S.fellowRiders.map(r=>`<div class="mrider" onclick="flyToRider(${r.id})"><div class="mrider-av ${r.status}">${r.emoji}<div class="mrider-ping ${r.status}"></div></div><div class="mrider-name">${r.name}</div></div>`).join('');
+  bar.innerHTML=me+others;
+}
+
+/* ════════════════════════════════
+   TRACKING
+════════════════════════════════ */
+function clearAll(){_ivs.forEach(x=>typeof x==='number'?clearInterval(x):clearTimeout(x));_ivs=[];}
+
+function startTracking(){
+  clearAll(); S.isMoving=true;
+  setTimeout(()=>updateLocUI(),1400);
+  _ivs.push(setInterval(()=>{
+    if(S.isMoving){
+      S.lat+=(Math.random()-.5)*.0005; S.lon+=(Math.random()-.5)*.0005;
+      S.idleSec=0; S.progress=Math.min(S.progress+Math.random()*2,100);
+      S.fellowRiders.forEach(r=>{if(r.status==='active'){r.lat+=(Math.random()-.5)*.0004;r.lon+=(Math.random()-.5)*.0004;}});
+    } else S.idleSec+=5;
+    updateLocUI(); updateInact(); updateProg(); updateMyMarker(); updateFellowMarkers();
+  },5000));
+  _ivs.push(setInterval(()=>{if(!S.isMoving){S.idleSec++;updateInact();}},1000));
+  _ivs.push(setTimeout(()=>{S.isMoving=false;},28000));
+  if(navigator.geolocation){
+    navigator.geolocation.watchPosition(pos=>{
+      S.lat=pos.coords.latitude; S.lon=pos.coords.longitude;
+      const spd=pos.coords.speed!=null?(pos.coords.speed*3.6).toFixed(1):null;
+      if(spd) setLocValues(S.lat,S.lon,spd);
+      S.idleSec=0; S.isMoving=true; updateMyMarker();
+    });
+  }
+}
+
+function updateLocUI(){setLocValues(S.lat,S.lon,S.isMoving?(Math.random()*55+15).toFixed(1):'0.0');}
+function setLocValues(lat,lon,spd){
+  const lv=document.getElementById('latV'),lo=document.getElementById('lonV');
+  lv.textContent=lat.toFixed(5); lv.classList.remove('loading');
+  lo.textContent=lon.toFixed(5); lo.classList.remove('loading');
+  document.getElementById('spdV').textContent=spd+' km/h';
+}
+
+function updateInact(){
+  const pct=Math.min((S.idleSec/300)*100,100);
+  document.getElementById('inactB').style.width=pct+'%';
+  const m=Math.floor(S.idleSec/60),s=S.idleSec%60;
+  document.getElementById('inactTm').textContent=`${m}:${String(s).padStart(2,'0')} idle`;
+  const st=document.getElementById('inactSt'),bn=document.getElementById('alertBanner');
+  if(pct<40){st.textContent='All good';st.style.color='var(--green)';bn.classList.remove('show');}
+  else if(pct<75){st.textContent='Slowing down';st.style.color='var(--amber)';bn.classList.remove('show');}
+  else if(pct<100){st.textContent='Long stop';st.style.color='var(--red)';bn.classList.remove('show');}
+  else{
+    st.textContent='⚠ Alert!';st.style.color='var(--red)';
+    document.getElementById('alertText').textContent=S.rideType==='solo'?'Stationary 5+ min. Notify your family?':'A group rider has been inactive 5+ min!';
+    bn.classList.add('show');
+  }
+}
+
+function updateProg(){
+  if(document.getElementById('rpCard').style.display==='none') return;
+  const pct=Math.min(S.progress,100).toFixed(0);
+  document.getElementById('progBar').style.width=pct+'%';
+  document.getElementById('progPct').textContent=pct+'% complete';
+  const rem=Math.round((100-S.progress)/100*S.routeEtaMin);
+  const h=Math.floor(rem/60),m=rem%60;
+  document.getElementById('progEta').textContent='ETA: '+(h>0?h+'h ':'')+m+'m';
+}
+
+/* ════════════════════════════════
+   END RIDE
+════════════════════════════════ */
+function promptEnd(){document.getElementById('endModal').classList.add('open');}
+function confirmEnd(){
+  closeModal('endModal'); clearAll();
+  clearFellowMarkers();
+  if(routePolyline){routePolyline.remove();routePolyline=null;}
+  S.incRides();
+  if(S._routeDist) S.addKm(S._routeDist);
+  updateHomeUI();
+  goHome();
+  toast('Ride completed! Great job 🏁');
+}
+
+/* ════════════════════════════════
+   NOTIFY
+════════════════════════════════ */
+function doNotify(btn){ripple(btn);toast('Family notified ❤️');}
 </script>
 </body>
 </html>
